@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "project-hub"
-version = "2.0.1"
+version = "2.4.0"
 description = "Offline desktop hub for local tools, starting with a files and folders organizer."
 requires-python = ">=3.11"
 license = "LicenseRef-Proprietary"

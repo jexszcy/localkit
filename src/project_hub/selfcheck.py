@@ -19,6 +19,7 @@ from .core.archives import (
 from .core.converter import conversions_for, convert_file
 from .core.extractors import extract_text
 from .core import jexter_downloads as downloads
+from .core import updater
 from .core.jexter import (
     confirmation_for,
     execute_command,
@@ -33,6 +34,7 @@ from .core.models import OrganizationMode
 from .core.notes_store import NotesStore
 from .core.operations import apply_plan, latest_undo, undo_latest
 from .core.planner import build_plan, scan_directory
+from .core.search import match_spans, matches
 
 
 def _write_docx(path: Path, text: str) -> None:
@@ -88,9 +90,15 @@ def run_self_check() -> tuple[bool, str]:
                 "JANE DOE Resume Professional Experience: Software Engineer Skills: Python, SQL Education: BS Computer Science",
             )
             (root / "photo.png").write_bytes(b"\x89PNG\r\n\x1a\nnot-a-real-image-but-typed-as-png")
+            (root / "nested").mkdir()
+            (root / "nested" / "deep.txt").write_text("deep", encoding="utf-8")
 
             listing = scan_directory(root)
             assert len(listing.files) == 5, "scan should find five files"
+            from .core.planner import scan_tree
+
+            tree, truncated = scan_tree(root)
+            assert not truncated and any(entry.relative.endswith("deep.txt") for entry in tree)
 
             content_plan = build_plan(root, OrganizationMode.CONTENT)
             groups = {move.source.name: move.target.parent.name for move in content_plan.moves}
@@ -223,6 +231,22 @@ def run_self_check() -> tuple[bool, str]:
             assert optimizer.clean_folder(junk, 1) == (0, 0)  # outside the allowed cache roots: refused
             assert {t.id for t in optimizer.TASKS if t.admin} >= {"sfc", "dism_restore", "prefetch"}
 
+            # Hardware Monitor: live readings stay in range and report real totals
+            from .core import hardware
+
+            monitor = hardware.Sampler().snapshot()
+            assert monitor.ram_total > 0 and 0.0 <= monitor.ram_percent <= 100.0, monitor
+            assert 0.0 <= monitor.cpu_percent <= 100.0, monitor
+            assert monitor.process_count >= 1 and monitor.uptime_seconds > 0, monitor
+            assert len(monitor.processes) <= 7, monitor.processes
+            assert all(disk.total > 0 and 0 <= disk.free <= disk.total for disk in monitor.disks)
+            assert hardware.system_info().cores >= 1
+
+            # Search: every word must match (case-insensitive) and highlight spans merge
+            assert matches("Invoice March.pdf", "march invoice")
+            assert not matches("Invoice March.pdf", "invoice april")
+            assert match_spans("Invoice invoice.pdf", "invoice") == [(0, 7), (8, 15)]
+
             assert parse_command("open notepad").kind == "open"
             assert parse_command("switch to the Notepad window").target == "Notepad"
             assert parse_command("lock pc").kind == "lock"
@@ -264,6 +288,7 @@ def run_self_check() -> tuple[bool, str]:
             assert parse_command("reopen my last apps").kind == "reopen_apps"
             assert Recorder().level() == 0
             assert downloads.SPEECH_MODELS and downloads.BRAIN_MODELS
+            assert updater.parse_version("v1.2.3") == (1, 2, 3) and updater.EXE_ASSET
             assert downloads.RUNTIME_SHA256 and downloads.BRAIN_RUNTIME_SHA256
             assert all(model.size > 0 and len(model.sha256) == 64 for model in downloads.BRAIN_MODELS)
             try:
@@ -276,7 +301,8 @@ def run_self_check() -> tuple[bool, str]:
             True,
             "self-check passed: scan, content grouping, plan, apply, undo, notes SQLite CRUD, "
             "converter CSV/Excel, Word/PDF/text, PNG/JPG/WebP, archive ZIP create/browse/extract/edit, "
-            "BIT command parsing, voice normalization, brain fallback guard, confirmations, and control commands (apps, browser shortcuts, shell typing, destructive block)",
+            "hardware monitor readings, search matching, BIT command parsing, voice normalization, brain fallback guard, confirmations, "
+            "and control commands (apps, browser shortcuts, shell typing, destructive block)",
         )
     except Exception:
         return False, "self-check failed:\n" + traceback.format_exc()

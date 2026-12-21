@@ -512,9 +512,13 @@ class ArchivePage(QWidget):
     def cancel_work(self) -> None:
         self._generation += 1
         self._busy = False
+        self._item_browser.cancel_work()
+        self._open_browser.cancel_work()
 
     def shutdown(self) -> None:
         self._generation += 1
+        self._item_browser.shutdown()
+        self._open_browser.shutdown()
         self._pool.waitForDone(5000)
 
     # ------------------------------------------------------------------- states

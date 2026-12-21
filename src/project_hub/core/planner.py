@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 import re
-from collections import defaultdict
+from collections import defaultdict, deque
 from datetime import datetime
 from pathlib import Path
 from threading import Event
@@ -29,6 +29,7 @@ from .models import (
     PlanCancelled,
     PlannedMove,
     SkippedEntry,
+    TreeEntry,
 )
 
 _WINDOWS_HIDDEN = 0x2
@@ -141,6 +142,71 @@ def scan_directory(folder: str | Path) -> DirectoryListing:
     folders.sort(key=lambda item: item.name.casefold())
     skipped.sort(key=lambda item: item.name.casefold())
     return DirectoryListing(root=root, files=tuple(files), folders=tuple(folders), skipped=tuple(skipped))
+
+
+TREE_SCAN_LIMIT = 10_000
+
+
+def scan_tree(
+    folder: str | Path,
+    *,
+    limit: int = TREE_SCAN_LIMIT,
+    cancel_event: Event | None = None,
+) -> tuple[tuple[TreeEntry, ...], bool]:
+    """List visible files and folders at every depth under folder, breadth-first.
+
+    Hidden/system items, links, junctions, and unreadable entries are skipped. Stops after
+    *limit* items so searching a huge folder tree cannot hang; returns (entries, truncated).
+    Set *cancel_event* to stop early (the caller ignores a cancelled result).
+    """
+    root = Path(folder)
+    entries: list[TreeEntry] = []
+    queue: deque[tuple[Path, Path]] = deque([(root, Path())])
+    while queue:
+        if cancel_event is not None and cancel_event.is_set():
+            return tuple(entries), True
+        current, relative_dir = queue.popleft()
+        try:
+            with os.scandir(current) as iterator:
+                children = sorted(iterator, key=lambda item: item.name.casefold())
+        except OSError:
+            continue
+        for child in children:
+            if cancel_event is not None and cancel_event.is_set():
+                return tuple(entries), True
+            name = child.name
+            if name.startswith("."):
+                continue
+            try:
+                stat_result = child.stat(follow_symlinks=False)
+            except OSError:
+                continue
+            if _stat_hidden(stat_result) or _is_link(child):
+                continue
+            try:
+                is_dir = child.is_dir(follow_symlinks=False)
+                is_file = child.is_file(follow_symlinks=False)
+            except OSError:
+                continue
+            if not (is_dir or is_file):
+                continue
+            if len(entries) >= limit:
+                return tuple(entries), True
+            path = Path(child.path)
+            relative = relative_dir / name
+            entries.append(
+                TreeEntry(
+                    path=path,
+                    relative=str(relative),
+                    name=name,
+                    is_dir=is_dir,
+                    size=0 if is_dir else stat_result.st_size,
+                    modified=stat_result.st_mtime,
+                )
+            )
+            if is_dir:
+                queue.append((path, relative))
+    return tuple(entries), False
 
 
 def sanitize_group_name(group: str) -> str:

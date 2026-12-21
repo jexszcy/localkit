@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -16,6 +17,17 @@ from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from project_hub.ui.file_browser import FileBrowser  # noqa: E402
 from project_hub.ui.theme import apply_theme  # noqa: E402
+
+
+def wait_until(app: QApplication, predicate, timeout: float = 15.0) -> bool:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        app.processEvents()
+        if predicate():
+            return True
+        time.sleep(0.01)
+    app.processEvents()
+    return predicate()
 
 
 class FileBrowserTests(unittest.TestCase):
@@ -134,6 +146,105 @@ class FileBrowserTests(unittest.TestCase):
 
         browser._cancel_btn.click()
         self.assertEqual(self.cancelled, 1)
+
+    def test_search_filters_by_name_kind_date_extension_and_clears_on_navigation(self) -> None:
+        from datetime import datetime
+
+        browser = self.browser
+        table = browser._table
+        stamp = datetime(2024, 1, 15, 12, 0).timestamp()
+        os.utime(self.beta, (stamp, stamp))
+        nested = self.root / "Projects" / "2026"
+        nested.mkdir(parents=True)
+        gamma = nested / "gamma.pdf"
+        gamma.write_bytes(b"%PDF-1.4 fake")
+        rel = lambda *parts: str(Path(*parts))
+        browser.open_folder(self.root)
+        self.app.processEvents()
+
+        browser._search.setText("BETA")
+        self.assertTrue(browser._tree_loading)
+        self.assertEqual(browser._search.text(), "BETA")
+        self.assertEqual(browser._summary.text(), "Searching subfolders…")
+        self.assertEqual(browser._stack.currentIndex(), 1)
+        self.assertIn("Keep typing", browser._message.text())
+        self.assertTrue(
+            wait_until(
+                self.app, lambda: not browser._tree_loading and browser._tree_rows is not None
+            )
+        )
+        self.assertEqual(self.names(), ["beta.txt"])
+        self.assertEqual(browser._summary.text(), "1 of 8 shown · 0 folders · 1 file")
+        self.assertEqual(browser._delegate.query, "BETA")
+        self.assertFalse(table.grab().isNull())
+
+        browser._search.setText("documents txt")
+        self.app.processEvents()
+        self.assertEqual(self.names(), [rel("Alpha", "inside.txt"), "beta.txt"])
+
+        browser._search.setText("images png")
+        self.app.processEvents()
+        self.assertEqual(self.names(), ["photo.png"])
+
+        browser._search.setText("projects")
+        self.app.processEvents()
+        self.assertEqual(
+            self.names(),
+            [rel("Projects"), rel("Projects", "2026"), rel("Projects", "2026", "gamma.pdf")],
+        )
+        self.assertEqual(browser._summary.text(), "3 of 8 shown · 2 folders · 1 file")
+
+        browser._search.setText("gamma")
+        self.app.processEvents()
+        self.assertEqual(self.names(), [rel("Projects", "2026", "gamma.pdf")])
+        table.selectRow(0)
+        self.app.processEvents()
+        self.assertIsNotNone(browser._selected_entry())
+        self.assertEqual(browser._selected_entry().path, gamma)
+        self.assertTrue(browser._choose_btn.isEnabled())
+        browser._choose_btn.click()
+        self.assertEqual(self.chosen, [gamma])
+
+        browser._search.setText("2024-01-15")
+        self.app.processEvents()
+        self.assertEqual(self.names(), ["beta.txt"])
+
+        table.selectRow(0)
+        self.app.processEvents()
+        self.assertTrue(browser._choose_btn.isEnabled())
+        browser._choose_btn.click()
+        self.assertEqual(self.chosen, [gamma, self.beta])
+
+        browser._search.setText("no such thing")
+        self.app.processEvents()
+        self.assertEqual(browser._stack.currentIndex(), 1)
+        self.assertEqual(browser._summary.text(), "0 of 8 shown")
+        self.assertIn("No files or folders match", browser._message.text())
+        self.assertIn("subfolders", browser._message.text())
+        self.assertFalse(browser._choose_btn.isEnabled())
+
+        browser._search.clear()
+        self.app.processEvents()
+        self.assertEqual(browser._stack.currentIndex(), 0)
+        self.assertEqual(
+            self.names(), ["Alpha", "Projects", "beta.txt", "mystery.xyz", "photo.png"]
+        )
+        self.assertEqual(browser._summary.text(), "2 folders · 3 files")
+        self.assertEqual(browser._delegate.query, "")
+
+        browser._search.setText("photo")
+        browser.open_folder(self.alpha)
+        self.app.processEvents()
+        self.assertEqual(browser._search.text(), "")
+        self.assertEqual(self.names(), ["inside.txt"])
+
+        empty = self.root / "Empty"
+        empty.mkdir()
+        browser.open_folder(empty)
+        browser._search.setText("anything")
+        self.app.processEvents()
+        self.assertEqual(browser._stack.currentIndex(), 1)
+        self.assertIn("This folder is empty", browser._message.text())
 
     def test_missing_and_empty_folders_show_messages(self) -> None:
         browser = self.browser

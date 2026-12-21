@@ -139,12 +139,13 @@ class NotesUiTests(unittest.TestCase):
     def test_home_menu_lists_notes_and_navigation_works(self) -> None:
         self.assertEqual(
             [card.project.id for card in self.window._home._cards],
-            ["files-organizer", "notes", "file-converter", "archive-manager", "cleaner", "optimizer", "jexter"],
+            ["files-organizer", "notes", "file-converter", "archive-manager", "cleaner", "optimizer", "monitor", "jexter"],
         )
         self.assertEqual(self.window._home.findChildren(type(self.window._home._cards[0]))[0].objectName(), "listRow")
         names = {c.project.id: c.project.name for c in self.window._home._cards}
         self.assertEqual(names["notes"], "Rich Notes")
         self.assertEqual(names["cleaner"], "Storage Cleaner")
+        self.assertEqual(names["monitor"], "Hardware Monitor")
         self.assertEqual(names["jexter"], "Local AI Assistant BIT")
         badges = [b.text() for b in self.window._home.findChildren(QLabel) if b.objectName() == "protoPill"]
         self.assertEqual(badges, ["PROTOTYPE"])

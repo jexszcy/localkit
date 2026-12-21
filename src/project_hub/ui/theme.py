@@ -17,9 +17,10 @@ QWidget {
     font-size: 14px;
 }
 QMainWindow, QWidget#appRoot { background-color: #FAF6EA; }
-QScrollArea#homeScroll, QScrollArea#jexterSetupScroll { background: transparent; border: none; }
+QScrollArea#homeScroll, QScrollArea#jexterSetupScroll, QScrollArea#monitorScroll { background: transparent; border: none; }
 QScrollArea#homeScroll > QWidget > QWidget,
-QScrollArea#jexterSetupScroll > QWidget > QWidget { background: transparent; }
+QScrollArea#jexterSetupScroll > QWidget > QWidget,
+QScrollArea#monitorScroll > QWidget > QWidget { background: transparent; }
 QFrame#topBar { background-color: #FFFFFF; border-bottom: 1px solid #ECE3CC; }
 QLabel { background: transparent; }
 QToolTip { background-color: #1E1B12; color: #FFFFFF; border: none; padding: 6px 8px; font-size: 12px; }
@@ -300,6 +301,8 @@ QLineEdit#noteTitle:hover { border-color: #EDE5CE; }
 QLineEdit#noteTitle:focus { background-color: #FFFDF7; border: 1px solid #E3CD8A; padding: 4px 8px; }
 QLineEdit#noteSearch { background-color: #FCF9F0; padding: 7px 11px; font-size: 13px; border-radius: 9px; }
 QLineEdit#noteSearch:focus { border: 2px solid #8A5A00; padding: 6px 10px; }
+QLineEdit#tableSearch { background-color: #FCF9F0; padding: 7px 11px; font-size: 13px; border-radius: 9px; }
+QLineEdit#tableSearch:focus { border: 2px solid #8A5A00; padding: 6px 10px; }
 QLineEdit#jexterInput { padding: 11px 13px; font-size: 15px; }
 QLineEdit#jexterInput:focus { padding: 10px 12px; }
 QTextEdit#jexterLog {

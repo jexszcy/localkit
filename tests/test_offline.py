@@ -9,6 +9,8 @@ from pathlib import Path
 
 SRC = Path(__file__).resolve().parent.parent / "src" / "project_hub"
 DOWNLOADER = SRC / "core" / "jexter_downloads.py"
+UPDATER = SRC / "core" / "updater.py"
+NETWORK_MODULES = {DOWNLOADER, UPDATER}  # the only modules allowed to use the network
 
 FORBIDDEN_ROOTS = {
     "aiohttp", "asyncio", "dns", "ftplib", "http", "httplib", "httplib2", "httpx",
@@ -28,8 +30,8 @@ class OfflineGuardrailTests(unittest.TestCase):
         modules = self._modules()
         self.assertGreater(len(modules), 5)
         for path in modules:
-            if path == DOWNLOADER:
-                continue  # the only module allowed to download voice files
+            if path in NETWORK_MODULES:
+                continue  # BIT's approved downloads and the optional update check
             tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
             for node in ast.walk(tree):
                 if isinstance(node, ast.Import):
@@ -59,28 +61,30 @@ class OfflineGuardrailTests(unittest.TestCase):
 
     def test_no_embedded_urls(self) -> None:
         for path in self._modules():
-            if path == DOWNLOADER:
+            if path in NETWORK_MODULES:
                 continue
             text = path.read_text(encoding="utf-8")
             match = URL_PATTERN.search(text)
             self.assertIsNone(match, f"{path.name} contains a URL-like literal: {match.group(0) if match else ''}")
 
-    def test_only_the_downloader_uses_the_network(self) -> None:
-        self.assertTrue(DOWNLOADER.is_file())
-        tree = ast.parse(DOWNLOADER.read_text(encoding="utf-8"), filename=str(DOWNLOADER))
-        imported = {
-            alias.name.split(".")[0]
-            for node in ast.walk(tree)
-            if isinstance(node, ast.Import)
-            for alias in node.names
-        } | {
-            node.module.split(".")[0]
-            for node in ast.walk(tree)
-            if isinstance(node, ast.ImportFrom) and node.module
-        }
-        self.assertIn("urllib", imported)
-        for url in URL_PATTERN.findall(DOWNLOADER.read_text(encoding="utf-8")):
-            self.assertEqual(url.casefold(), "https://")
+    def test_only_the_network_modules_use_the_network(self) -> None:
+        for module in NETWORK_MODULES:
+            self.assertTrue(module.is_file())
+            tree = ast.parse(module.read_text(encoding="utf-8"), filename=str(module))
+            imported = {
+                alias.name.split(".")[0]
+                for node in ast.walk(tree)
+                if isinstance(node, ast.Import)
+                for alias in node.names
+            } | {
+                node.module.split(".")[0]
+                for node in ast.walk(tree)
+                if isinstance(node, ast.ImportFrom) and node.module
+            }
+            self.assertIn("urllib", imported)
+            self.assertFalse(imported & (FORBIDDEN_ROOTS - {"urllib"}), module.name)
+            for url in URL_PATTERN.findall(module.read_text(encoding="utf-8")):
+                self.assertEqual(url.casefold(), "https://")
 
     def test_runtime_dependencies_stay_minimal(self) -> None:
         pyproject = (SRC.parent.parent / "pyproject.toml").read_text(encoding="utf-8")

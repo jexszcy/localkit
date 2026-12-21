@@ -15,6 +15,7 @@ from project_hub.core.planner import (
     resolve_unique_target,
     sanitize_group_name,
     scan_directory,
+    scan_tree,
     validate_root,
 )
 
@@ -42,6 +43,33 @@ class PlannerTests(unittest.TestCase):
         self.assertEqual([f.name for f in listing.files], ["A.txt", "b.txt"])
         self.assertEqual([f.name for f in listing.folders], ["Existing"])
         self.assertEqual([(s.name, s.reason) for s in listing.skipped], [(".hidden.txt", "Hidden")])
+
+    def test_scan_tree_lists_nested_items_skips_hidden_and_honors_limit(self) -> None:
+        (self.root / "a" / "deeper").mkdir(parents=True)
+        (self.root / "a" / "deeper" / "note.txt").write_text("hi", encoding="utf-8")
+        (self.root / ".hidden").mkdir()
+        (self.root / ".hidden" / "secret.txt").write_text("secret", encoding="utf-8")
+        entries, truncated = scan_tree(self.root)
+        self.assertFalse(truncated)
+        self.assertEqual(
+            [entry.relative for entry in entries],
+            ["a", str(Path("a") / "deeper"), str(Path("a") / "deeper" / "note.txt")],
+        )
+        self.assertTrue(entries[0].is_dir)
+        self.assertTrue(entries[1].is_dir)
+        self.assertFalse(entries[2].is_dir)
+        self.assertEqual((entries[2].name, entries[2].size), ("note.txt", 2))
+        self.assertGreater(entries[2].modified, 0)
+
+        entries, truncated = scan_tree(self.root, limit=2)
+        self.assertTrue(truncated)
+        self.assertEqual(len(entries), 2)
+
+        cancel_event = threading.Event()
+        cancel_event.set()
+        entries, truncated = scan_tree(self.root, cancel_event=cancel_event)
+        self.assertEqual(entries, ())
+        self.assertTrue(truncated)
 
     def test_content_mode_groups_by_meaning_with_format_fallback(self) -> None:
         (self.root / "bill.txt").write_text(INVOICE, encoding="utf-8")

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
+    QCheckBox,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -15,8 +16,10 @@ from PySide6.QtWidgets import (
 )
 
 from .. import __version__
+from ..core import updater
 from ..projects import PROJECTS, ProjectInfo
 from .theme import asset_pixmap
+from .update_banner import UpdateBanner
 from .widgets import label, offline_pill, top_bar
 
 
@@ -121,6 +124,8 @@ class HomePage(QWidget):
         bar_layout.addStretch(1)
         bar_layout.addWidget(offline_pill())
         outer.addWidget(bar)
+        self.updates = UpdateBanner()
+        outer.addWidget(self.updates)
 
         scroll = QScrollArea()
         scroll.setObjectName("homeScroll")
@@ -190,6 +195,10 @@ class HomePage(QWidget):
         credit = label(f"Built by Jexter  ·  v{__version__}", "credit")
         credit.setAlignment(Qt.AlignmentFlag.AlignCenter)
         column.addWidget(credit)
+        self.update_check = QCheckBox("Check for updates when online (contacts GitHub only for this)")
+        self.update_check.setChecked(updater.enabled())
+        self.update_check.toggled.connect(updater.set_enabled)
+        column.addWidget(self.update_check, 0, Qt.AlignmentFlag.AlignCenter)
 
         row.addWidget(inner, 1000)
         row.addStretch(1)

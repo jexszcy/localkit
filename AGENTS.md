@@ -50,6 +50,13 @@ LocalKit (formerly Project Hub; the exe, data folder `%LOCALAPPDATA%\ProjectHub`
 - If a future project needs an external package, library, executable, tool, service, or process, report it clearly before adding it: what it is, why it is needed, and its cost/risk (install, licensing, network use, maintenance). Never add it silently or assume it is available. If a feature cannot be built without an outside dependency, leave it out and explain why.
 - When adding a project, keep `tests/test_offline.py` guardrails, `--self-check`/`--smoke-test`, tests, and `README.md` in sync.
 
+## Optional app update
+
+`core/updater.py` (network, second module allowed beside `jexter_downloads.py`), `ui/update_banner.py`, checkbox on `ui/home_page.py`, started from `MainWindow.start_update_check()` (never in `--smoke-test`). Owner-approved: optional, silent when offline. Rules to keep:
+- Offer only a newer, non-draft/pre-release SemVer whose exe asset is under `ASSET_PREFIX` and has a SHA-256 (asset `digest` or `LocalKit.exe.sha256`); download only through `jexter_downloads.download_file` (size + checksum). Never auto-install without the user's click.
+- Swap = rename running exe to `.old`, move `.new` in, roll back on failure; relaunch with `PYINSTALLER_RESET_ENVIRONMENT=1`. No helper scripts, no shell.
+- Releases must attach `LocalKit.exe` (and optionally `LocalKit.exe.sha256`); GitHub's asset digest covers it otherwise. Tests never touch the network (inject `fetch`).
+
 ## BIT control layer (apps, browser, PowerShell typing)
 
 Implemented in `src/project_hub/core/jexter_control.py` (stdlib + `ctypes`/`SendInput`, no deps). Hooked into `core/jexter.py`: `parse_command` checks `blocked_reason` first, then `parse_control`; `execute_command` dispatches kinds in `jexter_control.KINDS` (`apps`, `browser`, `blocked`, `shell`, `shell_type`, `learn`, `machine`, `teach`); `open` falls back to Start Menu shortcuts via `find_app`. Tests: `tests/test_jexter_control.py`. User-facing docs: README "BIT" section.

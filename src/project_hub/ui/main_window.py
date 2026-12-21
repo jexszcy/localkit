@@ -8,12 +8,14 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import QMainWindow, QStackedWidget, QVBoxLayout, QWidget
 
+from ..core import updater
 from ..projects import PROJECTS
 from .archive_page import ArchivePage
 from .cleaner_page import CleanerPage
 from .converter_page import ConverterPage
 from .home_page import HomePage
 from .jexter_page import JexterPage
+from .monitor_page import MonitorPage
 from .notes_page import NotesPage
 from .optimizer_page import OptimizerPage
 from .organizer_page import OrganizerPage
@@ -67,6 +69,13 @@ class MainWindow(QMainWindow):
         if callable(prepare):
             prepare()
 
+    def start_update_check(self) -> None:
+        """Optional: one GitHub release lookup; the banner appears only if a newer verified build exists."""
+        if updater.can_self_update():
+            updater.cleanup_leftovers()  # remove the previous exe left by the last update
+        if updater.enabled():
+            self._home.updates.check()
+
     def show_home(self) -> None:
         page = self._stack.currentWidget()
         if page is not self._home:
@@ -99,6 +108,10 @@ class MainWindow(QMainWindow):
             return page
         if project_id == "optimizer":
             page = OptimizerPage()
+            page.back_requested.connect(self.show_home)
+            return page
+        if project_id == "monitor":
+            page = MonitorPage()
             page.back_requested.connect(self.show_home)
             return page
         if project_id == "jexter":

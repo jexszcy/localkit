@@ -1,4 +1,4 @@
-"""Inline folder browser used by the Files & Folders Organizer."""
+"""Inline folder browser used by the Files Organizer."""
 
 from __future__ import annotations
 

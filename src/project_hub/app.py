@@ -59,6 +59,7 @@ def run(argv: Sequence[str] | None = None, *, smoke_test: bool = False) -> int:
     window.showMaximized()  # always opens maximized
     if not smoke_test:
         _learn_machine_in_background()
+        window.start_update_check()
     if smoke_test:
         def exercise() -> None:
             window.open_project("notes")
@@ -73,6 +74,11 @@ def run(argv: Sequence[str] | None = None, *, smoke_test: bool = False) -> int:
             app.processEvents()
             window.open_project("optimizer")  # only measures; runs nothing
             app.processEvents()
+            window.open_project("monitor")  # reads live stats only; timer stops on close
+            app.processEvents()
+            monitor_page = window._pages.get("monitor")
+            if monitor_page is not None:
+                assert monitor_page._ram_gauge._detail
             window.open_project("jexter")
             app.processEvents()
             jexter = window._pages.get("jexter")

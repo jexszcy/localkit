@@ -1,7 +1,7 @@
 # LocalKit
 
 A local-only Windows desktop hub for small productivity tools, built with Python and PySide6.
-It opens on a project menu and ships seven projects: **Files & Folders Organizer**, **Rich Notes**, **File Converter**, **Archive Manager**, **Storage Cleaner**, **Machine Optimizer**, and **Local AI Assistant BIT** (a prototype). The home screen is a plain list with one row per project: number, name, full description, feature line, and an Open button (the whole row is clickable).
+It opens on a project menu and ships eight projects: **Files Organizer**, **Rich Notes**, **File Converter**, **Archive Manager**, **Storage Cleaner**, **Machine Optimizer**, **Hardware Monitor**, and **Local AI Assistant BIT** (a prototype). The home screen is a plain list with one row per project: number, name, full description, feature line, and an Open button (the whole row is clickable).
 Files and folders are listed with colored, per-kind icons (with a gray default for unrecognized files) everywhere you browse or preview them. Double-clicking a file in any in-app browser, file list, or saved-path field opens it with its Windows-associated app; if no app is set up for that file type or the file is gone, a clear message explains why.
 
 Nothing in this app connects to a network while you use it: no accounts, cloud sync, telemetry, update checks, or background downloads. The one exception is **BIT's optional local voice and brain setup**, which downloads pinned engines and models only after you approve each one; after that, everything runs on this PC too.
@@ -11,7 +11,7 @@ Nothing in this app connects to a network while you use it: no accounts, cloud s
 This is a local-focused, standalone project: features should run entirely on this PC without accounts, network access, external services, or outside tools whenever possible.
 
 - Prefer Python's standard library first, then dependencies already bundled in the app (`PySide6` + `pypdf`), then in-app Qt UI instead of OS dialogs, shell commands, or external programs.
-- Do not add network calls, accounts, cloud sync, telemetry, update checks, downloads, or online dependencies. The single exception is `core/jexter_downloads.py`, which only fetches pinned, checksum-verified voice and local brain files after the user approves the download; no other module may use networking or embed URLs.
+- Do not add network calls, accounts, cloud sync, telemetry, downloads, or online dependencies. The only exceptions are `core/jexter_downloads.py`, which fetches pinned, checksum-verified voice and local brain files after the user approves the download, and `core/updater.py`, the optional update check (see **Optional app update**); no other module may use networking or embed URLs.
 - Anything a future project needs beyond what is already local and bundled — an external package, library, executable, tool, service, or process — must be reported before it is added: say what it is, why it is needed, and its cost/risk (install, licensing, network use, maintenance). Never add it silently or assume it is available.
 - If a feature cannot be built locally with what is available, say so and leave it out instead of pulling in an outside dependency. RAR/7z and password-protected archives are unsupported for this reason.
 
@@ -22,10 +22,11 @@ When adding projects, update the offline guardrails, self-check, and docs as des
 - Packaged app: `dist\LocalKit.exe` (double-click; no Python or install needed). New to the repo? See [SETUP.md](SETUP.md) for running from source, tests, and building.
 - From source (after setup below): `.\.venv\Scripts\python.exe -m project_hub`
 
-## Files & Folders Organizer
+## Files Organizer
 
-1. Open **Files & Folders Organizer** from the home menu and click **Browse folder…** (`Ctrl+O`). An in-app folder browser opens: use **Up**, **This PC**, and the Home/Documents/Desktop/Downloads shortcuts to navigate, or click a folder to preview its files and folders on the right before choosing it. Double-click a folder or press Enter to open it, then click **Choose "<folder>"**. Double-click a file in the preview to open it in its Windows app. Cancel or `Esc` returns to the organizer without changing anything.
+1. Open **Files Organizer** from the home menu and click **Browse folder…** (`Ctrl+O`). An in-app folder browser opens: use **Up**, **This PC**, and the Home/Documents/Desktop/Downloads shortcuts to navigate, or click a folder to preview its files and folders on the right before choosing it. Double-click a folder or press Enter to open it, then click **Choose "<folder>"**. Double-click a file in the preview to open it in its Windows app. Cancel or `Esc` returns to the organizer without changing anything.
 2. Review the folder contents on the left and the proposed moves on the right. Double-click a file in either list to open it in its app; nothing moves while previewing.
+   - Type in **Search this folder and subfolders…** (or press `Ctrl+F`) to search the folder and its whole subfolder tree live. Nested matches show their relative path (e.g. `Invoices\2026\receipt.pdf`). Every word must match, in any order and any case; words can match the name, folder path, kind (e.g. `folder`, `documents`, `images`), size (`12 KB`), modified date (`2026-12`), or file extension. Matching text is highlighted in the table, and the summary shows `N of M shown`. The tree is scanned in the background with a **Searching subfolders…** loading state, so typing stays responsive and results match the latest query as soon as the scan finishes. Hidden/system items and links are skipped, and a scan stops after 10,000 items (closest folders first). Clear the box or change folders to show everything again. Search only filters the list; the plan and Organize still apply only to loose files directly inside this folder.
 3. Pick a grouping method:
    - **Content & meaning (local)** — reads text inside files on this PC and groups by topic (invoices, contracts, resumes, recipes, reports, and more).
    - **File type** — Documents, Spreadsheets, Images, Audio, Video, and so on.
@@ -75,7 +76,7 @@ Everything is stored in one local SQLite file at `%LOCALAPPDATA%\ProjectHub\note
 
 ## File Converter
 
-1. Open **File Converter** from the home menu and click **Browse files…** (`Ctrl+O`). The same in-app file browser opens: use **Up**, **This PC**, and the Home/Documents/Desktop/Downloads shortcuts, double-click a folder or press Enter to open it. Double-click a file to open it in its Windows app, or select it and click **Choose "<file>"** (or press Enter) to use it here. Cancel or `Esc` returns without choosing anything.
+1. Open **File Converter** from the home menu and click **Browse files…** (`Ctrl+O`). The same in-app file browser opens: use **Up**, **This PC**, and the Home/Documents/Desktop/Downloads shortcuts, double-click a folder or press Enter to open it. Type in **Search this folder and subfolders…** to search the whole subfolder tree by name, folder path, kind, size, modified date, or extension (every word must match, nested matches show their relative path, matching text is highlighted, and `N of M shown` reports the filter; the tree is scanned in the background with a **Searching subfolders…** loading state so typing stays responsive, and the search clears when you open another folder). Double-click a file to open it in its Windows app, or select it and click **Choose "<file>"** (or press Enter) to use it here. Cancel or `Esc` returns without choosing anything.
 2. Check the source card, pick an output format under **Convert to**, and click **Convert**. Conversion runs in the background; the status line reports the saved file and its path when it finishes. Double-click the saved path to open the converted file in its app.
 3. **Choose another file** opens the browser again (starting at the current file's folder); **Convert again** makes another copy instead of overwriting.
 
@@ -87,7 +88,7 @@ Supported conversions:
 
 ### Limits and safety rules
 
-- Everything runs on this PC with no uploads; the original file is never modified.
+- Everything runs on this PC with no uploads; the original file is never modified. The same in-app file browser search works for choosing files in File Converter, Archive Manager, and BIT's **Open a file…**.
 - Output is saved next to the original file. Existing files are never overwritten: name clashes become `name (converted).ext`, `name (converted 2).ext`, and so on.
 - If a conversion fails, no partial output file is left behind and the reason is shown inline.
 - PDF text extraction uses `pypdf`. Blank or scanned PDFs have no selectable text and are refused with a message: OCR is not available offline in this app. Password-protected PDFs must have their password removed first.
@@ -136,6 +137,18 @@ One button, **Optimize my machine**, runs routine maintenance that is safe to re
 - **Windows tools**, run by their full System32 path: flush DNS, `DISM /RestoreHealth /LimitAccess` (local sources only, no download), `sfc /scannow`, `DISM /StartComponentCleanup`, `chkdsk /scan` (online, read-only; it never schedules a repair or locks the drive), and `defrag /O` per fixed drive (TRIM on SSDs, defrag on hard disks).
 - **Administrator rights**: the Windows tools and the Windows-folder cleanups need them. The app asks once through Windows' own permission prompt and runs all of them together in a second hidden copy of itself, which only accepts task ids from a fixed list. Decline the prompt and the rest still runs; those steps show "Skipped".
 - Limits: DISM, SFC, and the disk scan can each take many minutes. Results are reported as Windows reports them; "Problem" means the tool said so, nothing was forced. This does not change settings, services, startup items, or the registry, and it does not guarantee a faster PC; it removes junk and repairs damage.
+
+## Hardware Monitor
+
+A live view of what this PC is doing right now. Everything is measured locally with Windows' own readings, and refreshes every second while the page is open (the timer stops when you go back):
+
+- **CPU and memory gauges** — system-wide CPU load and physical RAM use as round gauges; the ring turns red from 90%.
+- **Activity chart** — the last 60 seconds of CPU and memory as two lines.
+- **This PC** — device name, Windows version, processor name, logical cores, commit charge, uptime, and process count.
+- **Drives** — used and free space for each fixed drive as a bar (green, amber from 75%, red from 90%).
+- **Top processes by memory** — the seven programs using the most RAM, grouped by program name.
+
+Limits: CPU load is system-wide (not per-core); temperatures and GPU load are not available through Windows without vendor drivers or extra tools, so they are not shown; process memory is each program's working set.
 
 ## Local AI Assistant BIT (prototype)
 
@@ -249,10 +262,19 @@ counts as permission until it is given in writing.
 4. Register the page in `MainWindow._create_page` in `src\project_hub\ui\main_window.py`.
 5. Update the offline guardrails (`tests\test_offline.py`), `--self-check`/`--smoke-test`, tests, and this README.
 
+## Optional app update
+
+The home page has a **Check for updates when online** checkbox (on by default, saved in `%LOCALAPPDATA%\ProjectHub\update.json`). When on, LocalKit makes one request to the GitHub releases API for this project at startup. Offline, or on any error, nothing happens and nothing is shown. If the latest release is a newer `MAJOR.MINOR.PATCH` than the running one, a banner offers **Update now** or **Later**.
+
+- Only a non-draft, non-pre-release build whose `LocalKit.exe` asset lives under this repository's release downloads **and** carries a SHA-256 is offered (GitHub's asset digest, or a `LocalKit.exe.sha256` asset). Size and checksum are verified; a mismatch is discarded.
+- **Update now** downloads `LocalKit.new.exe` beside the running exe, renames the running exe to `LocalKit.old.exe`, moves the new file into place (rolled back if that fails), then restarts. The leftover `.old` file is deleted on the next start. If the exe sits in a folder you can't write to, the swap fails safely and nothing changes.
+- Nothing is sent but the request itself (GitHub sees your IP and a generic `LocalKit-Updater/1` user agent). Limit: the checksum comes from the same release, so it catches corrupt downloads, not a compromised GitHub account. The exe is not code-signed.
+- Running from source shows the banner without the **Update now** button.
+
 ## Offline guarantee
 
-- Runtime dependencies are only PySide6 (QtCore/QtGui/QtWidgets) and pypdf; Notes uses Python's built-in `sqlite3` module, Archive Manager uses the built-in `zipfile` and `tarfile` modules, and BIT uses stdlib `ctypes` (Windows APIs), `wave`, `subprocess`, `threading`, `tempfile`, and `urllib` (only in `core/jexter_downloads.py`).
-- `tests/test_offline.py` AST-scans the runtime package and fails if any networking module is imported or any URL literal appears outside `core/jexter_downloads.py`; it also checks that the downloader is the only module importing `urllib` and that every URL it embeds uses HTTPS. Any Qt module beyond Core/Gui/Widgets is rejected.
+- Runtime dependencies are only PySide6 (QtCore/QtGui/QtWidgets) and pypdf; Notes uses Python's built-in `sqlite3` module, Archive Manager uses the built-in `zipfile` and `tarfile` modules, Hardware Monitor uses stdlib `ctypes` (Windows APIs), `shutil`, and `winreg` (read-only), and BIT uses stdlib `ctypes` (Windows APIs), `wave`, `subprocess`, `threading`, `tempfile`, and `urllib` (only in `core/jexter_downloads.py` and `core/updater.py`).
+- `tests/test_offline.py` AST-scans the runtime package and fails if any networking module is imported or any URL literal appears outside `core/jexter_downloads.py` and `core/updater.py`; it also checks that those two are the only modules importing `urllib` and that every URL they embed uses HTTPS. Any Qt module beyond Core/Gui/Widgets is rejected.
 - The PyInstaller spec (`LocalKit.spec`) excludes unused networking clients and all unused Qt modules. The stdlib HTTPS pieces (`socket`, `ssl`, `http`, `urllib.request`) are kept only for BIT's approved downloads; `ftplib`, `smtplib`, `poplib`, `imaplib`, `telnetlib`, `xmlrpc`, `webbrowser`, `asyncio`, `socketserver`, `selectors`, and `wsgiref` stay excluded. It trims PySide6's binary collection down to QtCore/QtGui/QtWidgets plus the Windows platform, native style, and image format plugins (ICO, JPEG, WebP, TIFF, GIF). QtNetwork, QtWebEngine, QML/Quick, QtPdf, and `opengl32sw.dll` are not shipped in the executable. Downloaded speech and brain runtimes/models are never bundled in the exe; they live under `%LOCALAPPDATA%\ProjectHub\jexter` only after an approved download.
 
 ## Development
@@ -264,7 +286,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 .\.venv\Scripts\python.exe -m pip install -e . --no-deps --no-build-isolation
 
-# tests (extractors, Cleaner protection/delete/uninstall order and its offscreen UI, content classifier, planner, apply/undo, notes store, converter, archives, BIT commands, downloads/install state for voice + brain, voice helpers/mic checks, local brain prompt/validation/process, file browser, file icons, offline guardrails, offscreen UI flows for commands, Space push-to-talk, setup, mic test, and brain fallback)
+# tests (extractors, Cleaner protection/delete/uninstall order and its offscreen UI, content classifier, planner, apply/undo, notes store, converter, archives, hardware snapshot, search matching/highlighting, BIT commands, downloads/install state for voice + brain, voice helpers/mic checks, local brain prompt/validation/process, file browser, file icons, offline guardrails, offscreen UI flows for commands, Space push-to-talk, setup, mic test, and brain fallback)
 .\.venv\Scripts\python.exe -m unittest discover -s tests -t .
 
 # optional hidden CLI checks
@@ -294,7 +316,7 @@ src/project_hub/
   app.py                     QApplication bootstrap
   projects.py                project registry shown on the home menu
   selfcheck.py               headless verification embedded in the exe
-  core/                      models, file kinds, extractors, content classifier, planner, apply/undo operations, notes SQLite store, file converter engine, archive engine, BIT command parser and Windows actions, pinned downloader (voice + brain), voice recorder/transcriber with mic preflight, local brain prompt/validation/runner
-  ui/                        theme, shared widgets, home page, organizer page, inline folder/file browsers, file icons, converter page, archive page, notes page, BIT page (commands, unified setup, mic test, Space push-to-talk, brain fallback), main window
-tests/                       unittest suite (core, notes store, converter, archives, BIT commands/downloads/voice/brain, file browser, file icons, offline guardrails, offscreen UI flows)
+  core/                      models, file kinds, extractors, content classifier, planner, apply/undo operations, notes SQLite store, file converter engine, archive engine, hardware monitor readings (ctypes), local search matcher, BIT command parser and Windows actions, pinned downloader (voice + brain), voice recorder/transcriber with mic preflight, local brain prompt/validation/runner
+  ui/                        theme, shared widgets, home page, organizer page (with search), inline folder/file browsers (file browser with search), search highlight delegate, file icons, converter page, archive page, notes page, hardware monitor page (gauges, activity chart, drives, processes), BIT page (commands, unified setup, mic test, Space push-to-talk, brain fallback), main window
+tests/                       unittest suite (core, notes store, converter, archives, BIT commands/downloads/voice/brain, search matcher, file browser, file icons, offline guardrails, offscreen UI flows)
 ```

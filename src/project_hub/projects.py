@@ -22,7 +22,7 @@ class ProjectInfo:
 PROJECTS: tuple[ProjectInfo, ...] = (
     ProjectInfo(
         id="files-organizer",
-        name="Files & Folders Organizer",
+        name="Files Organizer",
         description=(
             "Sort any folder’s files by content and meaning, file type, extension, name, "
             "date, or size. Preview every move first, and undo the last batch anytime."
@@ -75,6 +75,15 @@ PROJECTS: tuple[ProjectInfo, ...] = (
             "drives. Only caches are deleted; every step is safe to repeat."
         ),
         features=("One-click tune-up", "Cache cleanup", "DISM, SFC & disk check"),
+    ),
+    ProjectInfo(
+        id="monitor",
+        name="Hardware Monitor",
+        description=(
+            "See what this PC is doing right now: live CPU and memory gauges, a 60-second activity "
+            "chart, free space on every drive, system details, and the programs using the most memory."
+        ),
+        features=("Live CPU & RAM gauges", "Activity chart", "Drives & top processes"),
     ),
     ProjectInfo(
         id="jexter",

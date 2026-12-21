@@ -687,6 +687,7 @@ class JexterPage(QWidget):
         self._cancel_recording()
         self._cancel_mic_test()
         self._cancel_brain()
+        self._browser.cancel_work()
         self._browsing = False
         self._content_stack.setCurrentWidget(self._main_state)
         self._show_idle_status()
@@ -696,6 +697,7 @@ class JexterPage(QWidget):
         self._cancel_recording()
         self._cancel_mic_test()
         self._cancel_brain()
+        self._browser.shutdown()
         self._cancel_requested = True
         if self._app is not None:
             self._app.removeEventFilter(self)

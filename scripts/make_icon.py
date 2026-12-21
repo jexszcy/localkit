@@ -161,6 +161,23 @@ def build_optimizer_icon() -> Image.Image:
     return _composite_glyph(canvas, glyph)
 
 
+def build_monitor_icon() -> Image.Image:
+    """Teal tile with a white monitor showing a heartbeat line."""
+    canvas = _tile((96, 214, 199), (32, 152, 148))
+    glyph, draw = _glyph()
+    draw.rounded_rectangle([188, 240, 836, 664], radius=84, fill=WHITE)
+    draw.rounded_rectangle([250, 302, 774, 602], radius=40, fill=INK)
+    draw.line(
+        [(306, 474), (402, 474), (466, 366), (556, 560), (622, 474), (718, 474)],
+        fill=(96, 214, 199, 255),
+        width=34,
+        joint="curve",
+    )
+    draw.rounded_rectangle([454, 684, 570, 766], radius=20, fill=WHITE)
+    draw.rounded_rectangle([332, 762, 692, 824], radius=30, fill=WHITE)
+    return _composite_glyph(canvas, glyph)
+
+
 def build_bit_icon() -> Image.Image:
     """Yellow tile with a dark ink chat bubble and three yellow dots."""
     canvas = _tile((255, 224, 102), (240, 176, 16))
@@ -180,6 +197,7 @@ ICONS = {
     "archive-manager": build_archive_manager_icon,
     "cleaner": build_cleaner_icon,
     "optimizer": build_optimizer_icon,
+    "monitor": build_monitor_icon,
     "bit": build_bit_icon,
 }
 

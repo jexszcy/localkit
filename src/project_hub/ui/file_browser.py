@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import threading
+from dataclasses import dataclass
 from datetime import datetime
+from functools import partial
 from pathlib import Path
 
-from PySide6.QtCore import QSize, Qt, Signal
-from PySide6.QtGui import QBrush, QColor, QKeyEvent, QKeySequence, QShortcut
+from PySide6.QtCore import QSize, Qt, QThreadPool, Signal, Slot
+from PySide6.QtGui import QBrush, QCloseEvent, QColor, QKeyEvent, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QFrame,
@@ -23,14 +26,62 @@ from PySide6.QtWidgets import (
 )
 
 from ..core.filekinds import broad_file_type, file_extension, format_size
+from ..core.planner import TREE_SCAN_LIMIT
+from ..core.search import tokens
 from .browsing import Entry, list_entries, locations, open_with_default_app, plural, system_roots
 from .file_icons import file_icon, folder_icon, kind_color
+from .searching import HighlightDelegate
+from .tree_scan import TreeScanSignals, TreeScanTask
 from .widgets import label, setup_table, table_frame
 
 _MUTED = QColor("#857E6D")
 _INK = QColor("#1E1B12")
 _ACCENT = QColor("#8A5A00")
 _ENTRY_ROLE = Qt.ItemDataRole.UserRole
+_TREE_LOADING_MESSAGE = (
+    "Searching this folder and its subfolders…\n"
+    "Keep typing — results will appear as soon as the tree is ready."
+)
+
+
+@dataclass(frozen=True)
+class _FileRow:
+    entry: Entry
+    label: str
+    search_folded: str
+
+
+def _entry_search_text(entry: Entry, relative: str = "", *, drives: bool = False) -> str:
+    label = relative or entry.name
+    if entry.is_dir:
+        parts = [label, entry.name, "drive" if drives else "folder"]
+    else:
+        parts = [
+            label,
+            entry.name,
+            broad_file_type(entry.path),
+            format_size(entry.size),
+            entry.path.suffix,
+        ]
+    if entry.modified > 0:
+        parts.append(datetime.fromtimestamp(entry.modified).strftime("%Y-%m-%d"))
+    return " ".join(parts).casefold()
+
+
+def _prepare_tree(
+    entries: tuple,
+    truncated: bool,
+    *,
+    suffixes: tuple[str, ...],
+) -> tuple[list[_FileRow], bool]:
+    rows: list[_FileRow] = []
+    for item in entries:
+        if not item.is_dir and suffixes and file_extension(item.path) not in suffixes:
+            continue
+        entry = Entry(item.path, item.name, item.is_dir, item.size, item.modified)
+        rows.append(_FileRow(entry, item.relative, _entry_search_text(entry, item.relative)))
+    rows.sort(key=lambda row: row.label.casefold())
+    return rows, truncated
 
 
 class _FileTable(QTableWidget):
@@ -64,10 +115,23 @@ class FileBrowser(QWidget):
         self.setObjectName("fileBrowser")
         self._current: Path | None = None
         self._entries: list[Entry] = []
+        self._direct_rows: list[_FileRow] = []
         self._multi = multi
         self._allow_folders = allow_folders
         self._suffixes = tuple(suffix.lower().lstrip(".") for suffix in suffixes)
         self._empty_hint = empty_hint
+        self._drives = False
+        self._tree_rows: list[_FileRow] | None = None
+        self._tree_truncated = False
+        self._tree_loading = False
+        self._tree_error = ""
+        self._tree_generation = 0
+        self._tree_cancel_event: threading.Event | None = None
+        self._tree_pool = QThreadPool(self)
+        self._tree_pool.setMaxThreadCount(1)
+        self._tree_signals = TreeScanSignals(self)
+        self._tree_signals.completed.connect(self._on_tree_ready)
+        self._tree_signals.failed.connect(self._on_tree_failed)
         self._build_ui()
         escape = QShortcut(QKeySequence("Esc"), self)
         escape.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
@@ -142,6 +206,18 @@ class FileBrowser(QWidget):
         head.addWidget(self._summary)
         contents_layout.addLayout(head)
 
+        self._search = QLineEdit()
+        self._search.setObjectName("tableSearch")
+        self._search.setPlaceholderText("Search this folder and subfolders…")
+        self._search.setClearButtonEnabled(True)
+        self._search.setAccessibleName("Search folder tree")
+        self._search.setToolTip(
+            "Search this folder and all subfolders by name, folder path, kind, size, or date. "
+            "Every word must match."
+        )
+        self._search.textChanged.connect(self._search_changed)
+        contents_layout.addWidget(self._search)
+
         self._stack = QStackedWidget()
         self._table = _FileTable(0, 4)
         self._table.setAccessibleName("Files in this folder")
@@ -163,6 +239,8 @@ class FileBrowser(QWidget):
         self._table.itemSelectionChanged.connect(self._selection_changed)
         self._table.cellDoubleClicked.connect(self._double_clicked)
         self._table.open_requested.connect(self._activate)
+        self._delegate = HighlightDelegate(self._table)
+        self._table.setItemDelegate(self._delegate)
         self._stack.addWidget(table_frame(self._table))
 
         message_frame = QFrame()
@@ -226,6 +304,10 @@ class FileBrowser(QWidget):
 
     def open_folder(self, folder: Path | None) -> None:
         """Show a folder (or the drive list when folder is None) in the browser."""
+        self._stop_tree_scan()
+        self._tree_rows = None
+        self._tree_truncated = False
+        self._tree_error = ""
         self._current = folder
         path_text = "This PC — drives" if folder is None else str(folder)
         self._path_field.setText(path_text)
@@ -249,6 +331,12 @@ class FileBrowser(QWidget):
         except OSError as exc:
             error = exc
         self._entries = entries
+        self._drives = folder is None
+        self._direct_rows = [
+            _FileRow(entry, entry.name, _entry_search_text(entry, drives=self._drives))
+            for entry in entries
+        ]
+        self._clear_search()
 
         if error is not None:
             self._summary.setText("")
@@ -269,11 +357,7 @@ class FileBrowser(QWidget):
             self._update_choose(None)
             return
 
-        folders = sum(1 for entry in entries if entry.is_dir)
-        files = len(entries) - folders
-        self._summary.setText(f"{plural(folders, 'folder')} · {plural(files, 'file')}")
-        self._populate(entries, drives=folder is None)
-        self._stack.setCurrentIndex(0)
+        self._render_entries()
 
     def focus_table(self) -> None:
         self._table.setFocus()
@@ -327,17 +411,159 @@ class FileBrowser(QWidget):
         entries = self._selected_entries()
         return entries[0] if entries else None
 
+    def cancel_work(self) -> None:
+        """Stop any background tree scan when leaving the page."""
+        self._stop_tree_scan()
+
+    def shutdown(self) -> None:
+        """Stop background scans before the widget is destroyed."""
+        self._stop_tree_scan()
+        self._tree_pool.clear()
+        self._tree_pool.waitForDone(5000)
+
+    def closeEvent(self, event: QCloseEvent) -> None:
+        self.shutdown()
+        super().closeEvent(event)
+
     # -------------------------------------------------------------------- listing
 
-    def _populate(self, entries: list[Entry], *, drives: bool) -> None:
+    def _clear_search(self) -> None:
+        self._search.blockSignals(True)
+        self._search.clear()
+        self._search.blockSignals(False)
+        self._delegate.set_query("")
+
+    def _start_tree_scan(self) -> None:
+        if self._current is None:
+            return
+        self._stop_tree_scan()
+        self._tree_error = ""
+        generation = self._tree_generation
+        cancel_event = threading.Event()
+        self._tree_cancel_event = cancel_event
+        self._tree_loading = True
+        prepare = partial(_prepare_tree, suffixes=self._suffixes)
+        self._tree_pool.start(
+            TreeScanTask(generation, self._current, cancel_event, self._tree_signals, prepare)
+        )
+
+    def _stop_tree_scan(self) -> None:
+        self._tree_generation += 1
+        if self._tree_cancel_event is not None:
+            self._tree_cancel_event.set()
+            self._tree_cancel_event = None
+        self._tree_loading = False
+
+    @Slot(int, object)
+    def _on_tree_ready(self, generation: int, payload: object) -> None:
+        if generation != self._tree_generation:
+            return
+        self._tree_loading = False
+        self._tree_cancel_event = None
+        rows, truncated = payload
+        self._tree_rows = rows
+        self._tree_truncated = truncated
+        if self._current is not None and self._search.text().strip():
+            self._render_entries()
+
+    @Slot(int, str)
+    def _on_tree_failed(self, generation: int, message: str) -> None:
+        if generation != self._tree_generation:
+            return
+        self._tree_loading = False
+        self._tree_cancel_event = None
+        self._tree_error = message
+        if self._current is not None and self._search.text().strip():
+            self._render_entries()
+
+    def _show_message(self, summary: str, message: str, query: str = "", *, tooltip: str = "") -> None:
+        self._summary.setText(summary)
+        self._summary.setToolTip(tooltip)
+        self._delegate.set_query(query)
+        self._populate([], drives=self._drives)
+        self._message.setText(message)
+        self._stack.setCurrentIndex(1)
+
+    def _render_entries(self) -> None:
+        query = self._search.text().strip()
+        if query and self._current is not None:
+            if self._tree_rows is None:
+                if self._tree_error:
+                    self._show_message(
+                        "Search unavailable",
+                        f"Couldn't search this folder's subfolders:\n{self._tree_error}\n"
+                        "Clear the search to list this folder again.",
+                        query,
+                        tooltip=f"Couldn't scan this folder's subfolders: {self._tree_error}",
+                    )
+                    return
+                if self._tree_loading and self._stack.currentIndex() == 1:
+                    return
+                if not self._tree_loading:
+                    self._start_tree_scan()
+                self._show_message(
+                    "Searching subfolders…",
+                    _TREE_LOADING_MESSAGE,
+                    query,
+                    tooltip="Scanning this folder and all subfolders in the background. "
+                    "Keep typing — results will appear as soon as the tree is ready.",
+                )
+                return
+            candidates = self._tree_rows
+        else:
+            candidates = self._direct_rows
+        words = tokens(query)
+        total = len(candidates)
+        rows = (
+            [row for row in candidates if all(word in row.search_folded for word in words)]
+            if words
+            else candidates
+        )
+        shown = [row.entry for row in rows]
+        self._delegate.set_query(query)
+        if query and not shown:
+            self._summary.setText(f"0 of {total} shown")
+            self._summary.setToolTip("")
+            self._message.setText(
+                f"No files or folders match “{query}” in this folder or its subfolders.\n"
+                "Try another word, or clear the search."
+            )
+            self._populate([], drives=self._drives)
+            self._stack.setCurrentIndex(1)
+            return
+        folders = sum(1 for entry in shown if entry.is_dir)
+        files = len(shown) - folders
+        summary = f"{plural(folders, 'folder')} · {plural(files, 'file')}"
+        if query:
+            summary = f"{len(shown)} of {total} shown · {summary}"
+            scope = "Searched this folder and all subfolders"
+            if self._tree_truncated:
+                scope += f" (stopped after {TREE_SCAN_LIMIT:,} items)"
+            self._summary.setToolTip(
+                f"{scope}. Every word must match the name, folder path, kind, size, or date."
+            )
+        else:
+            self._summary.setToolTip("")
+        self._summary.setText(summary)
+        self._populate(rows, drives=self._drives)
+        self._stack.setCurrentIndex(0)
+
+    def _search_changed(self, _text: str) -> None:
+        if not self._entries:
+            return
+        self._render_entries()
+
+    def _populate(self, rows: list[_FileRow], *, drives: bool) -> None:
         table = self._table
         table.setUpdatesEnabled(False)
         table.blockSignals(True)
         try:
             table.clearContents()
-            table.setRowCount(len(entries))
-            for row, entry in enumerate(entries):
-                name_item = QTableWidgetItem(entry.name)
+            table.setRowCount(len(rows))
+            for row, item in enumerate(rows):
+                entry = item.entry
+                label = item.label
+                name_item = QTableWidgetItem(label)
                 name_item.setData(_ENTRY_ROLE, entry)
                 name_item.setIcon(folder_icon() if entry.is_dir else file_icon(entry.path))
                 name_item.setForeground(QBrush(_INK))

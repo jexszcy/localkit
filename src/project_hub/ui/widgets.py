@@ -44,7 +44,8 @@ def offline_pill() -> QLabel:
     pill.setObjectName("pillLocal")
     pill.setToolTip(
         "Everything runs on this PC. The only internet use is BIT's optional voice "
-        "and local brain setup, after you approve each download."
+        "and local brain setup (after you approve each download) and the optional "
+        "update check, which you can turn off on the home page."
     )
     return pill
 

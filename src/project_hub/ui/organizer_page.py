@@ -1,13 +1,14 @@
-"""Files & Folders Organizer page."""
+"""Files Organizer page."""
 
 from __future__ import annotations
 
 import threading
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QRunnable, QSize, Qt, QThreadPool, Signal, Slot
-from PySide6.QtGui import QBrush, QColor, QFont
+from PySide6.QtGui import QBrush, QColor, QFont, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -37,6 +38,7 @@ from ..core.models import (
     OrganizationPlan,
     OrganizerError,
     PlanCancelled,
+    TreeEntry,
 )
 from ..core.operations import (
     ApplyResult,
@@ -47,11 +49,14 @@ from ..core.operations import (
     latest_undo,
     undo_latest,
 )
-from ..core.planner import build_plan, scan_directory
+from ..core.planner import TREE_SCAN_LIMIT, build_plan, scan_directory
+from ..core.search import tokens
 from .browsing import open_with_default_app
 from .file_icons import file_icon, folder_icon, kind_color
 from .folder_browser import FolderBrowser
+from .searching import HighlightDelegate
 from .theme import asset_pixmap
+from .tree_scan import TreeScanSignals, TreeScanTask
 from .widgets import label, offline_pill, page_icon, setup_table, table_frame, top_bar
 
 _MUTED = QColor("#857E6D")
@@ -66,6 +71,52 @@ _MODES_IN_ORDER = (
     OrganizationMode.MODIFIED,
     OrganizationMode.SIZE,
 )
+
+
+@dataclass(frozen=True)
+class _ContentRow:
+    path: Path
+    relative: str
+    name: str
+    is_dir: bool
+    kind: str
+    size: str
+    size_tip: str
+    modified: str
+    modified_tip: str
+    search_folded: str
+
+
+_TREE_LOADING_MESSAGE = (
+    "Searching this folder and its subfolders…\n"
+    "Keep typing — results will appear as soon as the tree is ready."
+)
+
+
+def _content_row(entry: TreeEntry) -> _ContentRow:
+    modified = datetime.fromtimestamp(entry.modified)
+    if entry.is_dir:
+        search = f"{entry.relative} folder {modified:%Y-%m-%d}"
+        return _ContentRow(
+            entry.path, entry.relative, entry.name, True, "Folder", "—", "",
+            modified.strftime("%Y-%m-%d"), modified.strftime("%Y-%m-%d %H:%M:%S"),
+            search.casefold(),
+        )
+    kind = broad_file_type(entry.path)
+    size = format_size(entry.size)
+    search = f"{entry.relative} {kind} {size} {modified:%Y-%m-%d %H:%M} {entry.path.suffix}"
+    return _ContentRow(
+        entry.path, entry.relative, entry.name, False, kind, size,
+        f"{entry.size:,} bytes",
+        modified.strftime("%Y-%m-%d"), modified.strftime("%Y-%m-%d %H:%M:%S"),
+        search.casefold(),
+    )
+
+
+def _prepare_tree(entries: tuple[TreeEntry, ...], truncated: bool) -> tuple[list[_ContentRow], bool]:
+    rows = [_content_row(entry) for entry in entries]
+    rows.sort(key=lambda row: row.relative.casefold())
+    return rows, truncated
 
 
 def _plural(count: int, singular: str, plural: str | None = None) -> str:
@@ -138,6 +189,15 @@ class OrganizerPage(QWidget):
         self._listing: DirectoryListing | None = None
         self._plan: OrganizationPlan | None = None
         self._pending_undo: UndoInfo | None = None
+        self._content_rows: list[_ContentRow] = []
+        self._tree_rows: list[_ContentRow] | None = None
+        self._tree_truncated = False
+        self._tree_loading = False
+        self._tree_error = ""
+        self._tree_generation = 0
+        self._tree_cancel_event: threading.Event | None = None
+        self._contents_base_summary = ""
+        self._contents_base_tooltip = ""
         self._busy = False
         self._generation = 0
         self._cancel_event: threading.Event | None = None
@@ -149,6 +209,11 @@ class OrganizerPage(QWidget):
         self._signals.progress.connect(self._on_progress)
         self._signals.completed.connect(self._on_plan_ready)
         self._signals.failed.connect(self._on_plan_failed)
+        self._tree_pool = QThreadPool(self)
+        self._tree_pool.setMaxThreadCount(1)
+        self._tree_signals = TreeScanSignals(self)
+        self._tree_signals.completed.connect(self._on_tree_ready)
+        self._tree_signals.failed.connect(self._on_tree_failed)
 
         self._build_ui()
         self._update_mode_description()
@@ -176,7 +241,7 @@ class OrganizerPage(QWidget):
         divider.setFixedSize(1, 22)
         bar_layout.addWidget(divider)
         bar_layout.addWidget(page_icon("files-organizer.png"))
-        bar_layout.addWidget(label("Files & Folders Organizer", "pageTitle"))
+        bar_layout.addWidget(label("Files Organizer", "pageTitle"))
         bar_layout.addStretch(1)
         self._undo_btn = QPushButton("Undo last")
         self._undo_btn.setProperty("role", "small")
@@ -310,6 +375,21 @@ class OrganizerPage(QWidget):
         left_head.addWidget(self._contents_summary)
         left_layout.addLayout(left_head)
 
+        self._contents_search = QLineEdit()
+        self._contents_search.setObjectName("tableSearch")
+        self._contents_search.setPlaceholderText("Search this folder and subfolders…")
+        self._contents_search.setClearButtonEnabled(True)
+        self._contents_search.setAccessibleName("Search folder tree")
+        self._contents_search.setToolTip(
+            "Search this folder and all subfolders by name, folder path, kind, size, or date. "
+            "Every word must match (Ctrl+F)."
+        )
+        self._contents_search.textChanged.connect(self._contents_changed)
+        left_layout.addWidget(self._contents_search)
+        find = QShortcut(QKeySequence("Ctrl+F"), self)
+        find.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+        find.activated.connect(self._focus_search)
+
         self._contents_table = QTableWidget(0, 4)
         self._contents_table.setTextElideMode(Qt.TextElideMode.ElideMiddle)
         self._contents_table.setIconSize(QSize(20, 20))
@@ -325,7 +405,19 @@ class OrganizerPage(QWidget):
             ],
         )
         self._contents_table.cellDoubleClicked.connect(self._open_contents_row)
-        left_layout.addWidget(table_frame(self._contents_table), 1)
+        self._contents_delegate = HighlightDelegate(self._contents_table)
+        self._contents_table.setItemDelegate(self._contents_delegate)
+        self._contents_stack = QStackedWidget()
+        self._contents_stack.addWidget(table_frame(self._contents_table))
+        no_match_frame = QFrame()
+        no_match_frame.setObjectName("tableFrame")
+        no_match_layout = QVBoxLayout(no_match_frame)
+        no_match_layout.setContentsMargins(18, 18, 18, 18)
+        self._contents_no_match = label("", "muted", wrap=True)
+        self._contents_no_match.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        no_match_layout.addWidget(self._contents_no_match, 1)
+        self._contents_stack.addWidget(no_match_frame)
+        left_layout.addWidget(self._contents_stack, 1)
         splitter.addWidget(left)
 
         right = QFrame()
@@ -435,6 +527,8 @@ class OrganizerPage(QWidget):
     def prepare(self) -> None:
         """Called whenever the page is shown from the home menu."""
         self._update_undo_button()
+        if self._root is not None and self._contents_search.text().strip() and self._tree_rows is None:
+            self._render_contents()
         if self._root is None:
             self._browse_btn.setFocus()
         if self._root is not None and not self._busy and self._plan is None:
@@ -443,6 +537,7 @@ class OrganizerPage(QWidget):
     def cancel_work(self) -> None:
         """Cancel background work when leaving the page."""
         self._cancel_active()
+        self._stop_tree_scan()
         if self._busy:
             self._busy = False
             self._progress.hide()
@@ -456,8 +551,11 @@ class OrganizerPage(QWidget):
     def shutdown(self) -> None:
         """Stop background work on application exit."""
         self._cancel_active()
+        self._stop_tree_scan()
         self._pool.clear()
         self._pool.waitForDone(5000)
+        self._tree_pool.clear()
+        self._tree_pool.waitForDone(5000)
         self._busy = False
 
     def _go_back(self) -> None:
@@ -526,6 +624,10 @@ class OrganizerPage(QWidget):
         self._path_field.setText(str(listing.root))
         self._path_field.setToolTip(str(listing.root))
         self._path_field.setCursorPosition(0)
+        self._contents_search.blockSignals(True)
+        self._contents_search.clear()
+        self._contents_search.blockSignals(False)
+        self._contents_delegate.set_query("")
         self._populate_contents(listing)
         self._refresh_btn.setEnabled(True)
         self._content_stack.setCurrentWidget(self._workspace)
@@ -562,57 +664,181 @@ class OrganizerPage(QWidget):
             more = "…" if skipped_count > 6 else ""
             tooltip += f"\nSkipped {_plural(skipped_count, 'item')}: {examples}{more}"
             tooltip += "\nHidden files, system files, links, and special items are never moved."
+        self._contents_base_summary = summary
+        self._contents_base_tooltip = tooltip
+
+        rows: list[_ContentRow] = []
+        for entry in listing.folders:
+            rows.append(
+                _content_row(TreeEntry(entry.path, entry.name, entry.name, True, 0, entry.modified))
+            )
+        for entry in listing.files:
+            rows.append(
+                _content_row(
+                    TreeEntry(entry.path, entry.name, entry.name, False, entry.size, entry.modified)
+                )
+            )
+        self._stop_tree_scan()
+        self._content_rows = rows
+        self._tree_rows = None
+        self._tree_truncated = False
+        self._tree_error = ""
+        self._render_contents()
+
+    def _start_tree_scan(self) -> None:
+        if self._listing is None:
+            return
+        self._stop_tree_scan()
+        self._tree_error = ""
+        generation = self._tree_generation
+        cancel_event = threading.Event()
+        self._tree_cancel_event = cancel_event
+        self._tree_loading = True
+        self._tree_pool.start(
+            TreeScanTask(generation, self._listing.root, cancel_event, self._tree_signals, _prepare_tree)
+        )
+
+    def _stop_tree_scan(self) -> None:
+        self._tree_generation += 1
+        if self._tree_cancel_event is not None:
+            self._tree_cancel_event.set()
+            self._tree_cancel_event = None
+        self._tree_loading = False
+
+    @Slot(int, object)
+    def _on_tree_ready(self, generation: int, payload: object) -> None:
+        if generation != self._tree_generation:
+            return
+        self._tree_loading = False
+        self._tree_cancel_event = None
+        rows, truncated = payload
+        self._tree_rows = rows
+        self._tree_truncated = truncated
+        if self._listing is not None and self._contents_search.text().strip():
+            self._render_contents()
+
+    @Slot(int, str)
+    def _on_tree_failed(self, generation: int, message: str) -> None:
+        if generation != self._tree_generation:
+            return
+        self._tree_loading = False
+        self._tree_cancel_event = None
+        self._tree_error = message
+        if self._listing is not None and self._contents_search.text().strip():
+            self._render_contents()
+
+    def _show_contents_message(self, summary: str, tooltip: str, message: str, query: str) -> None:
         self._contents_summary.setText(summary)
         self._contents_summary.setToolTip(tooltip)
+        self._contents_delegate.set_query(query)
+        table = self._contents_table
+        table.setUpdatesEnabled(False)
+        table.clearContents()
+        table.setRowCount(0)
+        table.setUpdatesEnabled(True)
+        self._contents_no_match.setText(message)
+        self._contents_stack.setCurrentIndex(1)
+
+    def _render_contents(self) -> None:
+        query = self._contents_search.text().strip()
+        if query and self._listing is not None:
+            if self._tree_rows is None:
+                if self._tree_error:
+                    self._show_contents_message(
+                        "Search unavailable",
+                        f"Couldn't scan this folder's subfolders: {self._tree_error}",
+                        f"Couldn't search this folder's subfolders:\n{self._tree_error}\n"
+                        "Clear the search, or press Refresh and try again.",
+                        query,
+                    )
+                    return
+                if self._tree_loading and self._contents_stack.currentIndex() == 1:
+                    return
+                if not self._tree_loading:
+                    self._start_tree_scan()
+                self._show_contents_message(
+                    "Searching subfolders…",
+                    "Scanning this folder and all subfolders in the background. "
+                    "Keep typing — results will appear as soon as the tree is ready.",
+                    _TREE_LOADING_MESSAGE,
+                    query,
+                )
+                return
+            candidates = self._tree_rows
+        else:
+            candidates = self._content_rows
+        words = tokens(query)
+        total = len(candidates)
+        shown = (
+            [row for row in candidates if all(word in row.search_folded for word in words)]
+            if words
+            else candidates
+        )
+        if query:
+            summary = f"{len(shown)} of {total} shown"
+            scope = "Searched this folder and all subfolders"
+            if self._tree_truncated:
+                scope += f" (stopped after {TREE_SCAN_LIMIT:,} items)"
+            tooltip = (
+                self._contents_base_tooltip
+                + f"\n{scope}. Every word must match the name, folder path, kind, size, or date."
+            )
+        else:
+            summary = self._contents_base_summary
+            tooltip = self._contents_base_tooltip
+        self._contents_summary.setText(summary)
+        self._contents_summary.setToolTip(tooltip)
+        self._contents_delegate.set_query(query)
 
         table = self._contents_table
         table.setUpdatesEnabled(False)
         table.clearContents()
-        table.setRowCount(file_count + folder_count)
-        row = 0
+        table.setRowCount(len(shown))
         muted_brush = QBrush(_MUTED)
         ink_brush = QBrush(_INK)
         caption_brush = QBrush(_ACCENT)
-
-        for entry in listing.folders:
-            modified = datetime.fromtimestamp(entry.modified)
-            name_item = QTableWidgetItem(entry.name)
+        for row, entry in enumerate(shown):
+            name_item = QTableWidgetItem(entry.relative)
             name_item.setData(_PATH_ROLE, entry.path)
-            name_item.setIcon(folder_icon())
+            name_item.setIcon(folder_icon() if entry.is_dir else file_icon(entry.path))
             name_item.setForeground(ink_brush)
-            name_item.setToolTip(f"{entry.path}\nDouble-click to open this folder")
-            kind_item = QTableWidgetItem("Folder")
-            kind_item.setForeground(caption_brush)
-            size_item = QTableWidgetItem("—")
+            name_item.setToolTip(
+                f"{entry.path}\nDouble-click to open this folder"
+                if entry.is_dir
+                else f"{entry.path}\nDouble-click to open in its app"
+            )
+            kind_item = QTableWidgetItem(entry.kind)
+            kind_item.setForeground(caption_brush if entry.is_dir else QBrush(kind_color(entry.path)))
+            size_item = QTableWidgetItem(entry.size)
             size_item.setForeground(muted_brush)
             size_item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-            modified_item = QTableWidgetItem(modified.strftime("%Y-%m-%d"))
+            if entry.size_tip:
+                size_item.setToolTip(entry.size_tip)
+            modified_item = QTableWidgetItem(entry.modified)
             modified_item.setForeground(muted_brush)
-            modified_item.setToolTip(modified.strftime("%Y-%m-%d %H:%M:%S"))
+            modified_item.setToolTip(entry.modified_tip)
             for column, item in enumerate((name_item, kind_item, size_item, modified_item)):
                 table.setItem(row, column, item)
-            row += 1
-
-        for entry in listing.files:
-            modified = datetime.fromtimestamp(entry.modified)
-            name_item = QTableWidgetItem(entry.name)
-            name_item.setData(_PATH_ROLE, entry.path)
-            name_item.setIcon(file_icon(entry.path))
-            name_item.setForeground(ink_brush)
-            name_item.setToolTip(f"{entry.path}\nDouble-click to open in its app")
-            kind_item = QTableWidgetItem(broad_file_type(entry.path))
-            kind_item.setForeground(QBrush(kind_color(entry.path)))
-            size_item = QTableWidgetItem(format_size(entry.size))
-            size_item.setForeground(muted_brush)
-            size_item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-            size_item.setToolTip(f"{entry.size:,} bytes")
-            modified_item = QTableWidgetItem(modified.strftime("%Y-%m-%d"))
-            modified_item.setForeground(muted_brush)
-            modified_item.setToolTip(modified.strftime("%Y-%m-%d %H:%M:%S"))
-            for column, item in enumerate((name_item, kind_item, size_item, modified_item)):
-                table.setItem(row, column, item)
-            row += 1
         table.setUpdatesEnabled(True)
+        if query and not shown:
+            self._contents_no_match.setText(
+                f"No files or folders match “{query}” in this folder or its subfolders.\n"
+                "Try another word, or clear the search."
+            )
+            self._contents_stack.setCurrentIndex(1)
+        else:
+            self._contents_stack.setCurrentIndex(0)
+
+    def _contents_changed(self, _text: str) -> None:
+        if self._listing is None:
+            return
+        self._render_contents()
+        self._contents_table.scrollToTop()
+
+    def _focus_search(self) -> None:
+        if self._root is not None and self._content_stack.currentWidget() is self._workspace:
+            self._contents_search.setFocus()
+            self._contents_search.selectAll()
 
     def _open_contents_row(self, row: int, _column: int) -> None:
         item = self._contents_table.item(row, 0)

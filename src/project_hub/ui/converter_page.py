@@ -277,9 +277,11 @@ class ConverterPage(QWidget):
     def cancel_work(self) -> None:
         self._generation += 1
         self._busy = False
+        self._browser.cancel_work()
 
     def shutdown(self) -> None:
         self._generation += 1
+        self._browser.shutdown()
         self._pool.waitForDone(5000)
 
     # ------------------------------------------------------------------- states

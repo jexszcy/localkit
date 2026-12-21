@@ -1,4 +1,4 @@
-"""Shared data types for the files and folders organizer."""
+"""Shared data types for Files Organizer."""
 
 from __future__ import annotations
 
@@ -70,6 +70,18 @@ class FileEntry:
 class FolderEntry:
     path: Path
     name: str
+    modified: float
+
+
+@dataclass(frozen=True)
+class TreeEntry:
+    """A file or folder somewhere under the chosen root (breadth-first tree scan)."""
+
+    path: Path
+    relative: str
+    name: str
+    is_dir: bool
+    size: int
     modified: float
 
 

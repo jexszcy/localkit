@@ -16,6 +16,7 @@ from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
 from project_hub.core.operations import latest_undo  # noqa: E402
 from project_hub.ui.converter_page import ConverterPage  # noqa: E402
 from project_hub.ui.main_window import MainWindow  # noqa: E402
+from project_hub.ui.monitor_page import MonitorPage  # noqa: E402
 from project_hub.ui.organizer_page import OrganizerPage  # noqa: E402
 from project_hub.ui.theme import apply_theme  # noqa: E402
 
@@ -93,6 +94,7 @@ class UiFlowTests(unittest.TestCase):
     def test_home_menu_lists_projects_and_navigation_works(self) -> None:
         self.assertGreaterEqual(len(self.window._home._cards), 1)
         self.assertEqual(self.window._home._cards[0].project.id, "files-organizer")
+        self.assertEqual(self.window._home._cards[0].project.name, "Files Organizer")
         page = self.open_organizer()
         self.assertIs(page._content_stack.currentWidget(), page._empty_state)
         self.assertFalse(page._organize_btn.isEnabled())
@@ -416,6 +418,149 @@ class UiFlowTests(unittest.TestCase):
         self.assertIs(page._content_stack.currentWidget(), page._start_state)
         self.assertIsNone(page._source)
         self.assertTrue(txt_path.is_file())
+
+    def test_monitor_page_shows_live_readings_and_stops_its_timer(self) -> None:
+        self.window.open_project("monitor")
+        page = self.window._stack.currentWidget()
+        self.assertIsInstance(page, MonitorPage)
+        self.assertTrue(page._timer.isActive())
+        self.assertIn("logical cores", page._cpu_gauge._detail)
+        self.assertIn(" of ", page._ram_gauge._detail)
+        self.assertTrue(page._disk_rows)
+        self.assertGreater(page.table.rowCount(), 0)
+        self.assertTrue(page._processes_value.text().isdigit())
+        self.assertRegex(page._uptime_value.text(), r"^\d+[dhm]")
+
+        page._refresh()  # a second sample fills the activity chart
+        self.assertEqual(len(page._chart._cpu), 2)
+
+        page._back_btn.click()
+        self.app.processEvents()
+        self.assertIs(self.window._stack.currentWidget(), self.window._home)
+        self.assertFalse(page._timer.isActive())
+
+        self.window.open_project("monitor")
+        self.app.processEvents()
+        self.assertTrue(page._timer.isActive())
+        self.assertGreaterEqual(len(page._chart._cpu), 2)
+        self.assertIs(self.window._stack.currentWidget(), page)
+
+    def test_contents_search_filters_through_the_folder_tree_and_clears_on_change(self) -> None:
+        (self.root / "Invoice March.txt").write_text("hello", encoding="utf-8")
+        (self.root / "photo.png").write_bytes(b"\x89PNG\r\n\x1a\nfake")
+        sub = self.root / "Invoices"
+        (sub / "2026").mkdir(parents=True)
+        (sub / "2026" / "receipt.pdf").write_bytes(b"%PDF-1.4 fake")
+        old = self.root / "Archive" / "Old"
+        old.mkdir(parents=True)
+        (old / "invoice-scan.pdf").write_bytes(b"%PDF-1.4 fake")
+
+        page = self.open_organizer()
+        page.load_folder(self.root)
+        self.wait_plan(page)
+        table = page._contents_table
+        names = lambda: [table.item(row, 0).text() for row in range(table.rowCount())]
+        self.assertEqual(names(), ["Archive", "Invoices", "Invoice March.txt", "photo.png"])
+        self.assertEqual(page._contents_summary.text(), "2 files · 2 folders")
+        self.assertEqual(page._plan.file_count, 2)
+
+        page._contents_search.setText("invoice")
+        self.assertTrue(page._tree_loading)
+        self.assertEqual(page._contents_summary.text(), "Searching subfolders…")
+        self.assertEqual(page._contents_stack.currentIndex(), 1)
+        self.assertIn("Keep typing", page._contents_no_match.text())
+        page._contents_search.setText("invoice march")
+        self.assertEqual(page._contents_search.text(), "invoice march")
+        self.assertTrue(page._tree_loading)
+        self.assertEqual(page._contents_summary.text(), "Searching subfolders…")
+        self.assertTrue(
+            wait_until(
+                self.app, lambda: not page._tree_loading and page._tree_rows is not None
+            )
+        )
+        self.assertEqual(names(), ["Invoice March.txt"])
+        self.assertEqual(page._contents_summary.text(), "1 of 8 shown")
+        self.assertEqual(page._contents_stack.currentIndex(), 0)
+        self.assertEqual(page._contents_delegate.query, "invoice march")
+
+        page._contents_search.setText("invoice")
+        self.app.processEvents()
+        self.assertEqual(
+            names(),
+            [
+                r"Archive\Old\invoice-scan.pdf",
+                "Invoice March.txt",
+                "Invoices",
+                r"Invoices\2026",
+                r"Invoices\2026\receipt.pdf",
+            ],
+        )
+        self.assertEqual(page._contents_summary.text(), "5 of 8 shown")
+        self.assertEqual(page._contents_stack.currentIndex(), 0)
+        self.assertEqual(page._contents_delegate.query, "invoice")
+        self.assertFalse(table.grab().isNull())
+        self.assertEqual(page._plan.file_count, 2)
+
+        page._contents_search.setText("receipt")
+        self.app.processEvents()
+        self.assertEqual(names(), [r"Invoices\2026\receipt.pdf"])
+        self.assertEqual(page._contents_summary.text(), "1 of 8 shown")
+
+        page._contents_search.setText("march txt")
+        self.app.processEvents()
+        self.assertEqual(names(), ["Invoice March.txt"])
+
+        page._contents_search.setText("images")
+        self.app.processEvents()
+        self.assertEqual(names(), ["photo.png"])
+
+        page._contents_search.setText("no such thing")
+        self.app.processEvents()
+        self.assertEqual(table.rowCount(), 0)
+        self.assertEqual(page._contents_stack.currentIndex(), 1)
+        self.assertEqual(page._contents_summary.text(), "0 of 8 shown")
+        self.assertIn("subfolders", page._contents_no_match.text())
+
+        page._contents_search.clear()
+        self.app.processEvents()
+        self.assertEqual(page._contents_stack.currentIndex(), 0)
+        self.assertEqual(names(), ["Archive", "Invoices", "Invoice March.txt", "photo.png"])
+        self.assertEqual(page._contents_summary.text(), "2 files · 2 folders")
+        self.assertEqual(page._contents_delegate.query, "")
+
+        page._contents_search.setText("invoice")
+        self.app.processEvents()
+        page.load_folder(sub / "2026")
+        self.wait_plan(page)
+        self.assertEqual(page._contents_search.text(), "")
+        self.assertEqual(names(), ["receipt.pdf"])
+        self.assertEqual(page._contents_stack.currentIndex(), 0)
+
+    def test_contents_search_inflight_scan_is_discarded_on_folder_change(self) -> None:
+        (self.root / "top.txt").write_text("top", encoding="utf-8")
+        sub = self.root / "sub"
+        sub.mkdir()
+        (sub / "inside.txt").write_text("inside", encoding="utf-8")
+        page = self.open_organizer()
+        page.load_folder(self.root)
+        self.wait_plan(page)
+
+        page._contents_search.setText("top")
+        self.assertTrue(page._tree_loading)
+        page.load_folder(sub)
+        self.wait_plan(page)
+        page._tree_pool.waitForDone(5000)
+        self.app.processEvents()
+
+        self.assertFalse(page._tree_loading)
+        self.assertIsNone(page._tree_rows)
+        self.assertEqual(page._contents_search.text(), "")
+        table = page._contents_table
+        self.assertEqual(
+            [table.item(row, 0).text() for row in range(table.rowCount())],
+            ["inside.txt"],
+        )
+        self.assertEqual(page._contents_stack.currentIndex(), 0)
 
     def test_leaving_page_mid_plan_pauses_and_resumes_on_return(self) -> None:
         for index in range(4):
