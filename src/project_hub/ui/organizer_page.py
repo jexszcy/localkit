@@ -58,10 +58,11 @@ from .searching import HighlightDelegate
 from .theme import asset_pixmap
 from .tree_scan import TreeScanSignals, TreeScanTask
 from .widgets import label, offline_pill, page_icon, setup_table, table_frame, top_bar
+from .motion import AnimatedButton, AnimatedStack
 
-_MUTED = QColor("#857E6D")
-_INK = QColor("#1E1B12")
-_ACCENT = QColor("#8A5A00")
+_MUTED = QColor("#6C7192")
+_INK = QColor("#171A33")
+_ACCENT = QColor("#4A44D6")
 _PATH_ROLE = Qt.ItemDataRole.UserRole
 _MODES_IN_ORDER = (
     OrganizationMode.CONTENT,
@@ -230,7 +231,7 @@ class OrganizerPage(QWidget):
         bar, bar_layout = top_bar()
         bar_layout.setContentsMargins(24, 11, 24, 11)
         bar_layout.setSpacing(12)
-        self._back_btn = QPushButton("←  All projects")
+        self._back_btn = AnimatedButton("←  All projects")
         self._back_btn.setProperty("role", "ghost")
         self._back_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._back_btn.setToolTip("Back to the project menu")
@@ -243,7 +244,7 @@ class OrganizerPage(QWidget):
         bar_layout.addWidget(page_icon("files-organizer.png"))
         bar_layout.addWidget(label("Files Organizer", "pageTitle"))
         bar_layout.addStretch(1)
-        self._undo_btn = QPushButton("Undo last")
+        self._undo_btn = AnimatedButton("Undo last")
         self._undo_btn.setProperty("role", "small")
         self._undo_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._undo_btn.setShortcut("Ctrl+Z")
@@ -283,14 +284,15 @@ class OrganizerPage(QWidget):
         self._path_field.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self._path_field.setAccessibleName("Selected folder")
         path_row.addWidget(self._path_field, 1)
-        self._browse_btn = QPushButton("Browse folder…")
+        self._browse_btn = AnimatedButton("Browse folder…")
         self._browse_btn.setProperty("role", "primary")
         self._browse_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._browse_btn.setShortcut("Ctrl+O")
         self._browse_btn.setToolTip("Choose the folder to organize (Ctrl+O)")
         self._browse_btn.clicked.connect(self._choose_folder)
         path_row.addWidget(self._browse_btn)
-        self._refresh_btn = QPushButton("Refresh")
+        self._refresh_btn = AnimatedButton("Refresh")
+        self._refresh_btn.set_feedback("auto")
         self._refresh_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._refresh_btn.setShortcut("F5")
         self._refresh_btn.setToolTip("Rescan this folder and rebuild the preview (F5)")
@@ -304,7 +306,7 @@ class OrganizerPage(QWidget):
         picker_layout.addWidget(self._error_banner)
         body.addWidget(picker)
 
-        self._content_stack = QStackedWidget()
+        self._content_stack = AnimatedStack()
         self._empty_state = self._build_empty_state()
         self._workspace = self._build_workspace()
         self._browser = FolderBrowser()
@@ -345,7 +347,7 @@ class OrganizerPage(QWidget):
         body.setAlignment(Qt.AlignmentFlag.AlignHCenter)
         layout.addWidget(body)
         layout.addSpacing(20)
-        button = QPushButton("Browse folder…")
+        button = AnimatedButton("Browse folder…")
         button.setProperty("role", "primary")
         button.setCursor(Qt.CursorShape.PointingHandCursor)
         button.clicked.connect(self._choose_folder)
@@ -407,7 +409,7 @@ class OrganizerPage(QWidget):
         self._contents_table.cellDoubleClicked.connect(self._open_contents_row)
         self._contents_delegate = HighlightDelegate(self._contents_table)
         self._contents_table.setItemDelegate(self._contents_delegate)
-        self._contents_stack = QStackedWidget()
+        self._contents_stack = AnimatedStack()
         self._contents_stack.addWidget(table_frame(self._contents_table))
         no_match_frame = QFrame()
         no_match_frame.setObjectName("tableFrame")
@@ -469,7 +471,7 @@ class OrganizerPage(QWidget):
         right_layout.addWidget(self._plan_note)
         right_layout.addSpacing(8)
 
-        self._preview_stack = QStackedWidget()
+        self._preview_stack = AnimatedStack()
         placeholder_frame = QFrame()
         placeholder_frame.setObjectName("tableFrame")
         placeholder_layout = QVBoxLayout(placeholder_frame)
@@ -508,7 +510,7 @@ class OrganizerPage(QWidget):
         )
         hint.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         footer.addWidget(hint, 1)
-        self._organize_btn = QPushButton("Organize")
+        self._organize_btn = AnimatedButton("Organize")
         self._organize_btn.setProperty("role", "primary")
         self._organize_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._organize_btn.setMinimumWidth(148)
@@ -1056,6 +1058,7 @@ class OrganizerPage(QWidget):
         if confirm.clickedButton() is not organize_button:
             return
 
+        self._organize_btn.begin()
         try:
             QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
             try:
@@ -1063,11 +1066,13 @@ class OrganizerPage(QWidget):
             finally:
                 QApplication.restoreOverrideCursor()
         except OrganizerError as exc:
+            self._organize_btn.finish(False)
             QMessageBox.warning(self, "Could not organize files", str(exc))
             self._update_undo_button()
             self._update_actions()
             return
 
+        self._organize_btn.finish(result.moved > 0)
         self._show_apply_result(result, plan.folder_count)
         self._update_undo_button()
         if self._root == plan.root:

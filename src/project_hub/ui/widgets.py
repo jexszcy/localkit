@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 )
 
 from .theme import asset_pixmap
+from .motion import AnimatedButton
 
 
 class PathField(QLineEdit):
@@ -96,7 +97,7 @@ def project_bar(
     """The standard project top bar (same margins, divider, and pill as Archive Manager etc.)."""
     bar, layout = top_bar()
     layout.setContentsMargins(24, 11, 24, 11)
-    back = QPushButton("←  All projects")
+    back = AnimatedButton("←  All projects")
     back.setProperty("role", "ghost")
     back.setCursor(Qt.CursorShape.PointingHandCursor)
     back.setToolTip("Back to the project menu")

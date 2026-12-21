@@ -12,6 +12,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import wave
 from pathlib import Path
 
@@ -38,6 +39,7 @@ _MMSYSERR = {
 _EMPTY_MARKERS = {"[blank_audio]", "[silence]", "(silence)", "[no speech]", "[music]", "(music)"}
 _SILENCE_PEAK = 200  # about -44 dBFS; below this whisper tends to invent a word
 _LOUD_PEAK = 6_000  # peak that shows as a full level bar
+TAIL_SECONDS = 0.35  # keep listening after Space is released so the last word isn't cut off
 _PROMPT = (
     "BIT, open notepad, open calculator, open Chrome, open File Explorer, "
     "open Settings, list windows, switch to Notepad, close Notepad, "
@@ -261,11 +263,13 @@ class Recorder:
         """True once anything louder than near-silence has reached the mic."""
         return not _is_silent(self._current_pcm())
 
-    def stop(self) -> tuple[Path, float]:
+    def stop(self, tail: float = TAIL_SECONDS) -> tuple[Path, float]:
         """Stop recording and return (wav path, seconds recorded)."""
         if not self._recording:
             raise VoiceError("Recording hasn't started.")
         winmm, handle, header, buffer = self._winmm, self._handle, self._header, self._buffer
+        if tail > 0:
+            time.sleep(tail)  # the mic keeps capturing; releasing Space usually clips the last word
         self._recording = False
         try:
             _check(winmm.waveInStop(handle), "stop recording")

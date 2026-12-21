@@ -21,6 +21,7 @@ from ..projects import PROJECTS, ProjectInfo
 from .theme import asset_pixmap
 from .update_banner import UpdateBanner
 from .widgets import label, offline_pill, top_bar
+from .motion import AnimatedButton, stagger
 
 
 class ProjectCard(QFrame):
@@ -80,7 +81,7 @@ class ProjectCard(QFrame):
         side.setContentsMargins(0, 0, 0, 0)
         side.setSpacing(6)
         side.addStretch(1)
-        self.open_button = QPushButton("Open  →")
+        self.open_button = AnimatedButton("Open  →")
         self.open_button.setProperty("role", "primary")
         self.open_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.open_button.setToolTip(f"Open {project.name}")
@@ -205,6 +206,9 @@ class HomePage(QWidget):
         body.addLayout(row, 1)
         scroll.setWidget(content)
         outer.addWidget(scroll, 1)
+
+    def play_intro(self) -> None:
+        stagger(list(self._cards))
 
     def focus_first(self) -> None:
         if self._cards:

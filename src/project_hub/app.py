@@ -58,6 +58,8 @@ def run(argv: Sequence[str] | None = None, *, smoke_test: bool = False) -> int:
     window = MainWindow(notes_db_path=notes_db)
     window.showMaximized()  # always opens maximized
     if not smoke_test:
+        window.start_intro()
+    if not smoke_test:
         _learn_machine_in_background()
         window.start_update_check()
     if smoke_test:

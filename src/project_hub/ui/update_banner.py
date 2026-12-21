@@ -10,6 +10,7 @@ from PySide6.QtWidgets import QApplication, QFrame, QHBoxLayout, QLabel, QProgre
 from .. import __version__
 from ..core import updater
 from .widgets import set_status
+from .motion import AnimatedButton, slide_in
 
 
 class _Signals(QObject):
@@ -72,12 +73,12 @@ class UpdateBanner(QFrame):
         self._bar.setFixedWidth(160)
         self._bar.hide()
         row.addWidget(self._bar)
-        self.update_button = QPushButton("Update now")
+        self.update_button = AnimatedButton("Update now")
         self.update_button.setProperty("role", "primary")
         self.update_button.setToolTip("Download the new version, verify it, replace this exe, and restart LocalKit")
         self.update_button.clicked.connect(self._start_download)
         row.addWidget(self.update_button)
-        self.later_button = QPushButton("Later")
+        self.later_button = AnimatedButton("Later")
         self.later_button.setProperty("role", "ghost")
         self.later_button.clicked.connect(self.hide)
         row.addWidget(self.later_button)
@@ -95,10 +96,12 @@ class UpdateBanner(QFrame):
         suffix = "" if updater.can_self_update() else "  Download it from the GitHub releases page."
         set_status(self._text, f"LocalKit {info.version} is available (you have {__version__}).{suffix}", "hint")
         self.show()
+        slide_in(self, 0, -14)
 
     def _start_download(self) -> None:
         if self._info is None:
             return
+        self.update_button.begin()
         self.update_button.setEnabled(False)
         self.later_button.setEnabled(False)
         self._bar.setValue(0)
@@ -124,6 +127,7 @@ class UpdateBanner(QFrame):
             app.quit()
 
     def _on_failed(self, message: str) -> None:
+        self.update_button.finish(False)
         self._bar.hide()
         self.later_button.setEnabled(True)
         self.update_button.setEnabled(True)

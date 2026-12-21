@@ -65,7 +65,7 @@ class Gauge(QWidget):
         inset = thickness / 2
         arc = rect.adjusted(inset, inset, -inset, -inset)
 
-        pen = QPen(QColor("#EDE5CE"), thickness)
+        pen = QPen(QColor("#E3E6F2"), thickness)
         pen.setCapStyle(Qt.PenCapStyle.RoundCap)
         painter.setPen(pen)
         painter.drawArc(arc, 90 * 16, -360 * 16)
@@ -81,7 +81,7 @@ class Gauge(QWidget):
         font.setPixelSize(max(18, int(side * 0.23)))
         font.setBold(True)
         painter.setFont(font)
-        painter.setPen(QColor("#1A1710"))
+        painter.setPen(QColor("#171A33"))
         center = arc.center()
         painter.drawText(
             QRectF(arc.left(), center.y() - side * 0.20, arc.width(), side * 0.25),
@@ -91,7 +91,7 @@ class Gauge(QWidget):
         font.setPixelSize(max(10, int(side * 0.09)))
         font.setBold(False)
         painter.setFont(font)
-        painter.setPen(QColor("#7A715C"))
+        painter.setPen(QColor("#5F6485"))
         painter.drawText(
             QRectF(arc.left(), center.y() + side * 0.06, arc.width(), side * 0.15),
             Qt.AlignmentFlag.AlignCenter,
@@ -99,7 +99,7 @@ class Gauge(QWidget):
         )
         font.setPixelSize(12)
         painter.setFont(font)
-        painter.setPen(QColor("#857E6D"))
+        painter.setPen(QColor("#6C7192"))
         painter.drawText(
             QRectF(0, rect.bottom() + 2, self.width(), 22),
             Qt.AlignmentFlag.AlignCenter,
@@ -132,8 +132,8 @@ class HistoryChart(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         bounds = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        painter.setPen(QPen(QColor("#EFE6CE"), 1))
-        painter.setBrush(QColor("#FFFDF6"))
+        painter.setPen(QPen(QColor("#E3E6F2"), 1))
+        painter.setBrush(QColor("#FBFCFF"))
         painter.drawRoundedRect(bounds, 12, 12)
 
         left, top = 38.0, 12.0
@@ -143,10 +143,10 @@ class HistoryChart(QWidget):
         painter.setFont(font)
         for percent in (0, 25, 50, 75, 100):
             y = bottom - (bottom - top) * percent / 100.0
-            painter.setPen(QPen(QColor("#DFD5BC" if percent == 0 else "#EFE6CE"), 1))
+            painter.setPen(QPen(QColor("#CBD0E6" if percent == 0 else "#E3E6F2"), 1))
             painter.drawLine(QPointF(left, y), QPointF(right, y))
             if percent in (0, 50, 100):
-                painter.setPen(QColor("#A39A82"))
+                painter.setPen(QColor("#9A9FBE"))
                 painter.drawText(
                     QRectF(2, y - 7, left - 8, 14),
                     Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,

@@ -23,6 +23,7 @@ from .browsing import open_with_default_app
 from .file_browser import FileBrowser
 from .file_icons import file_icon
 from .widgets import PathField, label, offline_pill, page_icon, top_bar
+from .motion import AnimatedButton, AnimatedStack
 
 
 class _ConvertSignals(QObject):
@@ -87,7 +88,7 @@ class ConverterPage(QWidget):
         bar, bar_layout = top_bar()
         bar_layout.setContentsMargins(24, 11, 24, 11)
         bar_layout.setSpacing(12)
-        self._back_btn = QPushButton("←  All projects")
+        self._back_btn = AnimatedButton("←  All projects")
         self._back_btn.setProperty("role", "ghost")
         self._back_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._back_btn.setToolTip("Back to the project menu")
@@ -108,7 +109,7 @@ class ConverterPage(QWidget):
         body.setSpacing(14)
         outer.addLayout(body, 1)
 
-        self._content_stack = QStackedWidget()
+        self._content_stack = AnimatedStack()
         self._start_state = self._build_start_state()
         self._workspace = self._build_workspace()
         self._browser = FileBrowser()
@@ -151,7 +152,7 @@ class ConverterPage(QWidget):
             )
         )
         card_layout.addSpacing(18)
-        self._start_browse_btn = QPushButton("Browse files…")
+        self._start_browse_btn = AnimatedButton("Browse files…")
         self._start_browse_btn.setProperty("role", "primary")
         self._start_browse_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._start_browse_btn.setToolTip("Browse folders and choose a file in this app (Ctrl+O)")
@@ -215,7 +216,7 @@ class ConverterPage(QWidget):
         source_row.addLayout(source_text, 1)
         source_layout.addLayout(source_row)
         source_layout.addSpacing(20)
-        self._change_btn = QPushButton("Choose another file")
+        self._change_btn = AnimatedButton("Choose another file")
         self._change_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._change_btn.setToolTip("Browse folders and choose a different file")
         self._change_btn.clicked.connect(self._browse_files)
@@ -236,7 +237,7 @@ class ConverterPage(QWidget):
         self._target_combo.currentIndexChanged.connect(self._target_changed)
         convert_layout.addWidget(self._target_combo)
         convert_layout.addSpacing(12)
-        self._convert_btn = QPushButton("Convert")
+        self._convert_btn = AnimatedButton("Convert")
         self._convert_btn.setProperty("role", "primary")
         self._convert_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._convert_btn.setEnabled(False)
@@ -396,6 +397,7 @@ class ConverterPage(QWidget):
             return
         self._busy = True
         self._generation += 1
+        self._convert_btn.begin()
         self._convert_btn.setEnabled(False)
         self._change_btn.setEnabled(False)
         self._target_combo.setEnabled(False)
@@ -408,6 +410,7 @@ class ConverterPage(QWidget):
         if generation != self._generation or not isinstance(output, Path):
             return
         self._busy = False
+        self._convert_btn.finish(True)
         self._change_btn.setEnabled(True)
         self._target_combo.setEnabled(True)
         self._convert_btn.setEnabled(isinstance(self._conversion, Conversion))
@@ -423,6 +426,7 @@ class ConverterPage(QWidget):
         if generation != self._generation:
             return
         self._busy = False
+        self._convert_btn.finish(False)
         self._change_btn.setEnabled(True)
         self._target_combo.setEnabled(True)
         self._convert_btn.setEnabled(isinstance(self._conversion, Conversion))

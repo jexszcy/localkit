@@ -20,6 +20,7 @@ from .notes_page import NotesPage
 from .optimizer_page import OptimizerPage
 from .organizer_page import OrganizerPage
 from .theme import app_icon
+from .motion import AnimatedStack
 
 
 class MainWindow(QMainWindow):
@@ -45,7 +46,7 @@ class MainWindow(QMainWindow):
         layout = QVBoxLayout(root)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
-        self._stack = QStackedWidget()
+        self._stack = AnimatedStack()
         layout.addWidget(self._stack)
         self.setCentralWidget(root)
 
@@ -69,6 +70,9 @@ class MainWindow(QMainWindow):
         if callable(prepare):
             prepare()
 
+    def start_intro(self) -> None:
+        self._home.play_intro()
+
     def start_update_check(self) -> None:
         """Optional: one GitHub release lookup; the banner appears only if a newer verified build exists."""
         if updater.can_self_update():
@@ -84,6 +88,7 @@ class MainWindow(QMainWindow):
                 cancel()
             self._stack.setCurrentWidget(self._home)
             self._home.focus_first()
+            self._home.play_intro()
 
     def _create_page(self, project_id: str) -> QWidget | None:
         if project_id == "files-organizer":

@@ -16,7 +16,7 @@ from PySide6.QtWidgets import (
 from ..core.search import match_spans
 
 _HIGHLIGHT = QColor("#FFE58A")
-_INK = QColor("#1E1B12")
+_INK = QColor("#171A33")
 
 
 class HighlightDelegate(QStyledItemDelegate):

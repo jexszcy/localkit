@@ -35,10 +35,11 @@ from .browsing import (
 )
 from .file_icons import file_icon, folder_icon, kind_color
 from .widgets import label, setup_table, table_frame
+from .motion import AnimatedButton, AnimatedStack
 
-_MUTED = QColor("#857E6D")
-_INK = QColor("#1E1B12")
-_ACCENT = QColor("#8A5A00")
+_MUTED = QColor("#6C7192")
+_INK = QColor("#171A33")
+_ACCENT = QColor("#4A44D6")
 _PATH_ROLE = Qt.ItemDataRole.UserRole
 _ENTRY_ROLE = Qt.ItemDataRole.UserRole + 1
 
@@ -95,7 +96,7 @@ class FolderBrowser(QWidget):
         nav_head.addWidget(label("BROWSE FOLDERS ON THIS PC", "eyebrow"))
         nav_head.addStretch(1)
         for key, text, location in _locations():
-            button = QPushButton(text)
+            button = AnimatedButton(text)
             button.setProperty("role", "small")
             button.setCursor(Qt.CursorShape.PointingHandCursor)
             button.setEnabled(bool(location) and Path(location).is_dir())
@@ -104,7 +105,7 @@ class FolderBrowser(QWidget):
                 button.clicked.connect(lambda _checked=False, target=location: self._open_place(target))
             nav_head.addWidget(button)
             setattr(self, f"_{key}_btn", button)
-        self._this_pc_btn = QPushButton("This PC")
+        self._this_pc_btn = AnimatedButton("This PC")
         self._this_pc_btn.setProperty("role", "small")
         self._this_pc_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._this_pc_btn.setToolTip("Show drives and locations")
@@ -115,7 +116,7 @@ class FolderBrowser(QWidget):
         path_row = QHBoxLayout()
         path_row.setContentsMargins(0, 0, 0, 0)
         path_row.setSpacing(10)
-        self._up_btn = QPushButton("↑  Up")
+        self._up_btn = AnimatedButton("↑  Up")
         self._up_btn.setProperty("role", "small")
         self._up_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._up_btn.setToolTip("Go up to the parent folder")
@@ -150,7 +151,7 @@ class FolderBrowser(QWidget):
         left_head.addWidget(self._folders_summary)
         left_layout.addLayout(left_head)
 
-        self._folder_stack = QStackedWidget()
+        self._folder_stack = AnimatedStack()
         self._folder_list = _FolderList()
         self._folder_list.setObjectName("folderList")
         self._folder_list.setAccessibleName("Folders")
@@ -192,7 +193,7 @@ class FolderBrowser(QWidget):
         right_head.addWidget(self._preview_summary)
         right_layout.addLayout(right_head)
 
-        self._preview_stack = QStackedWidget()
+        self._preview_stack = AnimatedStack()
         self._preview_table = QTableWidget(0, 4)
         self._preview_table.setAccessibleName("Folder contents preview")
         self._preview_table.setTextElideMode(Qt.TextElideMode.ElideMiddle)
@@ -239,11 +240,11 @@ class FolderBrowser(QWidget):
             ),
             1,
         )
-        self._cancel_btn = QPushButton("Cancel")
+        self._cancel_btn = AnimatedButton("Cancel")
         self._cancel_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._cancel_btn.clicked.connect(self.cancelled.emit)
         footer.addWidget(self._cancel_btn)
-        self._choose_btn = QPushButton("Choose folder")
+        self._choose_btn = AnimatedButton("Choose folder")
         self._choose_btn.setProperty("role", "primary")
         self._choose_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._choose_btn.setEnabled(False)

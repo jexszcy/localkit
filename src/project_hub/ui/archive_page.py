@@ -41,10 +41,11 @@ from .browsing import open_with_default_app, plural
 from .file_browser import FileBrowser
 from .file_icons import file_icon, folder_icon, kind_color
 from .widgets import PathField, label, offline_pill, page_icon, setup_table, table_frame, top_bar
+from .motion import AnimatedButton, AnimatedStack
 
-_MUTED = QColor("#857E6D")
-_INK = QColor("#1E1B12")
-_ACCENT = QColor("#8A5A00")
+_MUTED = QColor("#6C7192")
+_INK = QColor("#171A33")
+_ACCENT = QColor("#4A44D6")
 _ENTRY_ROLE = Qt.ItemDataRole.UserRole
 _PATH_ROLE = Qt.ItemDataRole.UserRole + 1
 
@@ -117,6 +118,7 @@ class ArchivePage(QWidget):
         self._sources: list[Path] = []
         self._busy = False
         self._generation = 0
+        self._fx_button: AnimatedButton | None = None
         self._browse_mode = ""
         self._stack_before_browse: QWidget | None = None
         self._after_list_status: tuple[str, str] | None = None
@@ -140,7 +142,7 @@ class ArchivePage(QWidget):
         bar, bar_layout = top_bar()
         bar_layout.setContentsMargins(24, 11, 24, 11)
         bar_layout.setSpacing(12)
-        self._back_btn = QPushButton("←  All projects")
+        self._back_btn = AnimatedButton("←  All projects")
         self._back_btn.setProperty("role", "ghost")
         self._back_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._back_btn.setToolTip("Back to the project menu")
@@ -161,7 +163,7 @@ class ArchivePage(QWidget):
         body.setSpacing(14)
         outer.addLayout(body, 1)
 
-        self._content_stack = QStackedWidget()
+        self._content_stack = AnimatedStack()
         self._start_state = self._build_start_state()
         self._create_state = self._build_create_state()
         self._archive_state = self._build_archive_state()
@@ -215,13 +217,13 @@ class ArchivePage(QWidget):
         buttons = QHBoxLayout()
         buttons.setContentsMargins(0, 0, 0, 0)
         buttons.setSpacing(10)
-        self._new_btn = QPushButton("New archive…")
+        self._new_btn = AnimatedButton("New archive…")
         self._new_btn.setProperty("role", "primary")
         self._new_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._new_btn.setToolTip("Choose files and folders to zip")
         self._new_btn.clicked.connect(lambda: self._show_create_state(reset=True))
         buttons.addWidget(self._new_btn)
-        self._open_btn = QPushButton("Open archive…")
+        self._open_btn = AnimatedButton("Open archive…")
         self._open_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._open_btn.setToolTip("Browse folders and open a ZIP or TAR archive")
         self._open_btn.clicked.connect(self._browse_archive)
@@ -278,7 +280,7 @@ class ArchivePage(QWidget):
         )
         card_layout.addSpacing(14)
 
-        self._sources_stack = QStackedWidget()
+        self._sources_stack = AnimatedStack()
         self._sources_table = QTableWidget(0, 3)
         self._sources_table.setAccessibleName("Items to zip")
         self._sources_table.setIconSize(QSize(20, 20))
@@ -316,16 +318,16 @@ class ArchivePage(QWidget):
         source_buttons = QHBoxLayout()
         source_buttons.setContentsMargins(0, 0, 0, 0)
         source_buttons.setSpacing(8)
-        self._add_items_btn = QPushButton("Add files or folders…")
+        self._add_items_btn = AnimatedButton("Add files or folders…")
         self._add_items_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._add_items_btn.setToolTip("Browse this PC and add files or folders")
         self._add_items_btn.clicked.connect(self._browse_items)
         source_buttons.addWidget(self._add_items_btn)
-        self._remove_items_btn = QPushButton("Remove selected")
+        self._remove_items_btn = AnimatedButton("Remove selected")
         self._remove_items_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._remove_items_btn.clicked.connect(self._remove_sources)
         source_buttons.addWidget(self._remove_items_btn)
-        self._clear_items_btn = QPushButton("Clear")
+        self._clear_items_btn = AnimatedButton("Clear")
         self._clear_items_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._clear_items_btn.clicked.connect(self._clear_sources)
         source_buttons.addWidget(self._clear_items_btn)
@@ -348,12 +350,12 @@ class ArchivePage(QWidget):
         create_row = QHBoxLayout()
         create_row.setContentsMargins(0, 0, 0, 0)
         create_row.setSpacing(10)
-        self._create_btn = QPushButton("Create ZIP")
+        self._create_btn = AnimatedButton("Create ZIP")
         self._create_btn.setProperty("role", "primary")
         self._create_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._create_btn.clicked.connect(self._create_archive)
         create_row.addWidget(self._create_btn)
-        self._create_cancel_btn = QPushButton("Cancel")
+        self._create_cancel_btn = AnimatedButton("Cancel")
         self._create_cancel_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._create_cancel_btn.clicked.connect(lambda: self._show_start_state())
         create_row.addWidget(self._create_cancel_btn)
@@ -403,12 +405,12 @@ class ArchivePage(QWidget):
         header_buttons = QHBoxLayout()
         header_buttons.setContentsMargins(0, 0, 0, 0)
         header_buttons.setSpacing(8)
-        self._open_another_btn = QPushButton("Open another…")
+        self._open_another_btn = AnimatedButton("Open another…")
         self._open_another_btn.setProperty("role", "small")
         self._open_another_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._open_another_btn.clicked.connect(self._browse_archive)
         header_buttons.addWidget(self._open_another_btn)
-        self._close_btn = QPushButton("Close archive")
+        self._close_btn = AnimatedButton("Close archive")
         self._close_btn.setProperty("role", "small")
         self._close_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._close_btn.clicked.connect(self._show_start_state)
@@ -417,7 +419,7 @@ class ArchivePage(QWidget):
         card_layout.addLayout(header)
         card_layout.addSpacing(16)
 
-        self._entries_stack = QStackedWidget()
+        self._entries_stack = AnimatedStack()
         self._entries_table = QTableWidget(0, 5)
         self._entries_table.setAccessibleName("Files inside the archive")
         self._entries_table.setIconSize(QSize(20, 20))
@@ -455,23 +457,23 @@ class ArchivePage(QWidget):
         actions = QHBoxLayout()
         actions.setContentsMargins(0, 0, 0, 0)
         actions.setSpacing(8)
-        self._extract_all_btn = QPushButton("Extract all")
+        self._extract_all_btn = AnimatedButton("Extract all")
         self._extract_all_btn.setProperty("role", "primary")
         self._extract_all_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._extract_all_btn.setToolTip("Extract every file into a new folder next to the archive")
         self._extract_all_btn.clicked.connect(lambda: self._extract(all_items=True))
         actions.addWidget(self._extract_all_btn)
-        self._extract_selected_btn = QPushButton("Extract selected")
+        self._extract_selected_btn = AnimatedButton("Extract selected")
         self._extract_selected_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._extract_selected_btn.setToolTip("Extract only the selected files or folders")
         self._extract_selected_btn.clicked.connect(lambda: self._extract(all_items=False))
         actions.addWidget(self._extract_selected_btn)
-        self._add_files_btn = QPushButton("Add files…")
+        self._add_files_btn = AnimatedButton("Add files…")
         self._add_files_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._add_files_btn.setToolTip("Add files or folders to this ZIP")
         self._add_files_btn.clicked.connect(self._browse_items)
         actions.addWidget(self._add_files_btn)
-        self._delete_btn = QPushButton("Delete selected")
+        self._delete_btn = AnimatedButton("Delete selected")
         self._delete_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._delete_btn.setToolTip("Remove the selected items from this ZIP")
         self._delete_btn.clicked.connect(self._delete_selected)
@@ -707,6 +709,7 @@ class ArchivePage(QWidget):
             return
         name = self._name_field.text().strip() or self._suggest_name_value()
         destination = self._sources[0].parent / f"{name}.zip"
+        self._fx_button = self._create_btn
         self._run("create", sources=tuple(self._sources), destination=destination)
 
     def _suggest_name_value(self) -> str:
@@ -873,6 +876,7 @@ class ArchivePage(QWidget):
             return
         self._extract_path = None
         self._extract_field.hide()
+        self._fx_button = self._extract_all_btn if all_items else self._extract_selected_btn
         self._run("extract", names=names)
 
     def _delete_selected(self) -> None:
@@ -916,6 +920,8 @@ class ArchivePage(QWidget):
             _set_status(self._archive_status, "Adding items…", "hint")
         elif action == "delete":
             _set_status(self._archive_status, "Removing items…", "hint")
+        if self._fx_button is not None and action in {"create", "extract"}:
+            self._fx_button.begin()
         self._update_actions()
         self._pool.start(
             _ArchiveTask(
@@ -929,10 +935,17 @@ class ArchivePage(QWidget):
             )
         )
 
+    def _end_feedback(self, ok: bool) -> None:
+        if self._fx_button is not None:
+            self._fx_button.finish(ok)
+            self._fx_button = None
+
     def _on_done(self, generation: int, action: str, result: object) -> None:
         if generation != self._generation:
             return
         self._busy = False
+        if action in {"create", "extract"}:
+            self._end_feedback(True)
         if action == "list":
             self._entries = result if isinstance(result, list) else []
             self._populate_entries()
@@ -996,6 +1009,7 @@ class ArchivePage(QWidget):
         if generation != self._generation:
             return
         self._busy = False
+        self._end_feedback(False)
         self._after_list_status = None
         if self._content_stack.currentWidget() is self._create_state:
             _set_status(self._create_status, message, "error")

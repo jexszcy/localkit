@@ -38,6 +38,7 @@ from PySide6.QtWidgets import (
 
 from ..core.notes_store import UNTITLED, Note, NotesStore, default_db_path
 from .widgets import label, offline_pill, page_icon, top_bar
+from .motion import AnimatedButton, AnimatedStack
 
 CHECK_OPEN = "☐"
 CHECK_DONE = "☑"
@@ -207,7 +208,7 @@ class NotesPage(QWidget):
         bar, bar_layout = top_bar()
         bar_layout.setContentsMargins(24, 11, 24, 11)
         bar_layout.setSpacing(12)
-        self._back_btn = QPushButton("←  All projects")
+        self._back_btn = AnimatedButton("←  All projects")
         self._back_btn.setProperty("role", "ghost")
         self._back_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._back_btn.setToolTip("Back to the project menu")
@@ -257,7 +258,7 @@ class NotesPage(QWidget):
         head.addWidget(self._count_pill)
         layout.addLayout(head)
 
-        self._new_btn = QPushButton("+  New note")
+        self._new_btn = AnimatedButton("+  New note")
         self._new_btn.setProperty("role", "primary")
         self._new_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._new_btn.setToolTip("Create a new note (Ctrl+N)")
@@ -272,7 +273,7 @@ class NotesPage(QWidget):
         self._search.textChanged.connect(self._search_changed)
         layout.addWidget(self._search)
 
-        self._list_stack = QStackedWidget()
+        self._list_stack = AnimatedStack()
         self._list = QListWidget()
         self._list.setObjectName("notesList")
         self._list.setAccessibleName("Notes")
@@ -294,7 +295,7 @@ class NotesPage(QWidget):
         return left
 
     def _build_editor_area(self) -> QStackedWidget:
-        self._editor_stack = QStackedWidget()
+        self._editor_stack = AnimatedStack()
 
         # --- Editor card
         card = QFrame()
@@ -319,7 +320,7 @@ class NotesPage(QWidget):
         title_row.setContentsMargins(0, 0, 0, 0)
         title_row.setSpacing(8)
         title_row.addWidget(self._title_edit, 1)
-        self._delete_btn = QPushButton("Delete")
+        self._delete_btn = AnimatedButton("Delete")
         self._delete_btn.setProperty("role", "ghost")
         self._delete_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._delete_btn.setToolTip("Delete this note (asks first)")
@@ -446,7 +447,7 @@ class NotesPage(QWidget):
         checkable: bool = True,
         fmt: str | None = None,
     ) -> QPushButton:
-        button = QPushButton(text)
+        button = AnimatedButton(text)
         button.setProperty("role", "format")
         if fmt:
             button.setProperty("fmt", fmt)
@@ -478,7 +479,7 @@ class NotesPage(QWidget):
         self._empty_body.setFixedWidth(_EMPTY_TEXT_WIDTH)
         layout.addWidget(self._empty_body, 0, Qt.AlignmentFlag.AlignHCenter)
         layout.addSpacing(20)
-        self._empty_action_btn = QPushButton("New note")
+        self._empty_action_btn = AnimatedButton("New note")
         self._empty_action_btn.setProperty("role", "primary")
         self._empty_action_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._empty_action_btn.setMinimumWidth(140)
@@ -511,7 +512,7 @@ class NotesPage(QWidget):
         self._db_error_detail.setFixedWidth(_EMPTY_TEXT_WIDTH)
         layout.addWidget(self._db_error_detail, 0, Qt.AlignmentFlag.AlignHCenter)
         layout.addSpacing(20)
-        self._retry_btn = QPushButton("Try again")
+        self._retry_btn = AnimatedButton("Try again")
         self._retry_btn.setProperty("role", "primary")
         self._retry_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._retry_btn.setMinimumWidth(140)

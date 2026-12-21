@@ -41,6 +41,7 @@ from ..core import cleaner_files as files_core
 from ..core.filekinds import format_size
 from .browsing import open_with_default_app, plural
 from .widgets import busy_bar, content_card, label, project_bar, set_status, setup_table, table_frame
+from .motion import AnimatedButton
 
 _ITEM_ROLE = Qt.ItemDataRole.UserRole
 _KEY_ROLE = Qt.ItemDataRole.UserRole + 1
@@ -108,11 +109,11 @@ class ConfirmDialog(QDialog):
         layout.addWidget(self.acknowledge)
         buttons = QHBoxLayout()
         buttons.addStretch(1)
-        self.cancel_btn = QPushButton("Cancel")
+        self.cancel_btn = AnimatedButton("Cancel")
         self.cancel_btn.setDefault(True)
         self.cancel_btn.clicked.connect(self.reject)
         buttons.addWidget(self.cancel_btn)
-        self.action_btn = QPushButton(action_text)
+        self.action_btn = AnimatedButton(action_text)
         self.action_btn.setStyleSheet(_DANGER_STYLE)
         self.action_btn.setEnabled(False)
         self.action_btn.setAutoDefault(False)
@@ -246,14 +247,14 @@ class CleanerPage(QWidget):
         status.setSpacing(10)
         self._status = label("", "hint", wrap=True)
         status.addWidget(self._status, 1)
-        self._cancel_btn = QPushButton("Stop")
+        self._cancel_btn = AnimatedButton("Stop")
         self._cancel_btn.setProperty("role", "small")
         self._cancel_btn.clicked.connect(self._cancel_clicked)
         status.addWidget(self._cancel_btn)
         inner.addLayout(status)
 
     def _bar_button(self, text: str, slot: Callable[[], None], tip: str = "") -> QPushButton:
-        button = QPushButton(text)
+        button = AnimatedButton(text)
         button.setProperty("role", "small")
         button.setCursor(Qt.CursorShape.PointingHandCursor)
         if tip:
@@ -300,7 +301,7 @@ class CleanerPage(QWidget):
         foot.setSpacing(10)
         self._apps_summary = label("", "hint")
         foot.addWidget(self._apps_summary, 1)
-        self._uninstall_btn = QPushButton("Uninstall selected…")
+        self._uninstall_btn = AnimatedButton("Uninstall selected…")
         self._uninstall_btn.setStyleSheet(_DANGER_STYLE)
         self._uninstall_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._uninstall_btn.clicked.connect(self._uninstall_clicked)
@@ -384,7 +385,7 @@ class CleanerPage(QWidget):
         foot.setSpacing(10)
         self._files_summary = label("", "hint")
         foot.addWidget(self._files_summary, 1)
-        self._delete_btn = QPushButton("Delete selected…")
+        self._delete_btn = AnimatedButton("Delete selected…")
         self._delete_btn.setStyleSheet(_DANGER_STYLE)
         self._delete_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._delete_btn.clicked.connect(self._delete_clicked)

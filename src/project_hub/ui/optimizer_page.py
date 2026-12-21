@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
 from ..core import optimizer as core
 from ..core.filekinds import format_size
 from .widgets import content_card, label, project_bar, set_status, setup_table, table_frame
+from .motion import AnimatedButton
 
 _STATUS_COL = 3
 
@@ -107,11 +108,11 @@ class OptimizerPage(QWidget):
         buttons = QHBoxLayout()
         buttons.setContentsMargins(0, 4, 0, 0)
         buttons.setSpacing(10)
-        self.run_btn = QPushButton("Optimize my machine")
+        self.run_btn = AnimatedButton("Optimize my machine")
         self.run_btn.setProperty("role", "primary")
         self.run_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.run_btn.clicked.connect(self.start)
-        self.stop_btn = QPushButton("Stop")
+        self.stop_btn = AnimatedButton("Stop")
         self.stop_btn.setEnabled(False)
         self.stop_btn.clicked.connect(self._stop_clicked)
         buttons.addWidget(self.run_btn)
@@ -181,6 +182,7 @@ class OptimizerPage(QWidget):
         self._cancel = threading.Event()
         self._queue = [t.id for t in core.TASKS if t.id in ids]
         self._done_count = 0
+        self.run_btn.begin()
         self.run_btn.setEnabled(False)
         self.stop_btn.setEnabled(True)
         self.progress.setRange(0, len(self._queue))
@@ -238,8 +240,9 @@ class OptimizerPage(QWidget):
             if upcoming:
                 set_status(self.summary, f"{self._done_count} of {total} done. Next: {upcoming}")
 
-    def _finish(self) -> None:
+    def _finish(self, ok: bool = True) -> None:
         self._busy = False
+        self.run_btn.finish(ok)
         self.run_btn.setEnabled(True)
         self.stop_btn.setEnabled(False)
         self.progress.hide()
@@ -274,7 +277,7 @@ class OptimizerPage(QWidget):
         self.prepare()
 
     def _on_failed(self, message: str) -> None:
-        self._finish()
+        self._finish(False)
         for task_id in self._queue:
             item = self.table.item(self._rows[task_id], _STATUS_COL)
             if item.text() in {"Waiting", "Running…"}:

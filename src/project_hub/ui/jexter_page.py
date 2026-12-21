@@ -67,11 +67,12 @@ from ..core.jexter_voice import (
 )
 from .file_browser import FileBrowser
 from .widgets import label, offline_pill, page_icon, top_bar
+from .motion import AnimatedButton, AnimatedStack
 
-_USER_COLOR = "#1E1B12"
-_OK_COLOR = "#1E6B3A"
-_ERROR_COLOR = "#8E2A1F"
-_MUTED_COLOR = "#665F4E"
+_USER_COLOR = "#171A33"
+_OK_COLOR = "#14703F"
+_ERROR_COLOR = "#B42318"
+_MUTED_COLOR = "#4F5478"
 _MIC_TEST_TICKS = 50  # 50 x 50 ms = 2.5 seconds
 _CHAT_RE = re.compile(
     r"^(?:hi|hello|hey(?:\s+there)?|good\s+(?:morning|afternoon|evening|day)|greetings|howdy|yo"
@@ -242,7 +243,7 @@ class JexterPage(QWidget):
         bar, bar_layout = top_bar()
         bar_layout.setContentsMargins(24, 11, 24, 11)
         bar_layout.setSpacing(12)
-        self._back_btn = QPushButton("←  All projects")
+        self._back_btn = AnimatedButton("←  All projects")
         self._back_btn.setProperty("role", "ghost")
         self._back_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._back_btn.setToolTip("Back to the project menu")
@@ -266,7 +267,7 @@ class JexterPage(QWidget):
         body.setSpacing(14)
         outer.addLayout(body, 1)
 
-        self._content_stack = QStackedWidget()
+        self._content_stack = AnimatedStack()
         self._main_state = self._build_main_state()
         self._setup_state = self._build_setup_state()
         self._browser = FileBrowser()
@@ -340,7 +341,7 @@ class JexterPage(QWidget):
         self._input.setMaxLength(400)
         self._input.returnPressed.connect(self._submit)
         input_row.addWidget(self._input, 1)
-        self._run_btn = QPushButton("Run")
+        self._run_btn = AnimatedButton("Run")
         self._run_btn.setProperty("role", "primary")
         self._run_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._run_btn.setToolTip("Run this command")
@@ -371,7 +372,7 @@ class JexterPage(QWidget):
             ("Screenshot", "screenshot"),
             ("Help", "help"),
         ):
-            button = QPushButton(text)
+            button = AnimatedButton(text)
             button.setProperty("role", "small")
             button.setCursor(Qt.CursorShape.PointingHandCursor)
             button.clicked.connect(
@@ -410,13 +411,13 @@ class JexterPage(QWidget):
             help_layout.addSpacing(8)
 
         help_layout.addSpacing(2)
-        self._browse_btn = QPushButton("Open a file…")
+        self._browse_btn = AnimatedButton("Open a file…")
         self._browse_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._browse_btn.setToolTip("Browse this PC in the app and open a file (Ctrl+O)")
         self._browse_btn.clicked.connect(self._browse_file)
         help_layout.addWidget(self._browse_btn, 0, Qt.AlignmentFlag.AlignLeft)
         help_layout.addSpacing(6)
-        self._setup_btn = QPushButton("BIT setup…")
+        self._setup_btn = AnimatedButton("BIT setup…")
         self._setup_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._setup_btn.setToolTip(
             "Download the optional local voice and brain engines/models"
@@ -424,7 +425,7 @@ class JexterPage(QWidget):
         self._setup_btn.clicked.connect(self._open_setup)
         help_layout.addWidget(self._setup_btn, 0, Qt.AlignmentFlag.AlignLeft)
         help_layout.addSpacing(6)
-        self._clear_btn = QPushButton("Clear conversation")
+        self._clear_btn = AnimatedButton("Clear conversation")
         self._clear_btn.setProperty("role", "small")
         self._clear_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._clear_btn.setToolTip("Clear the conversation log and what BIT remembers of it")
@@ -466,7 +467,7 @@ class JexterPage(QWidget):
         status.setMinimumWidth(100)
         row.addWidget(status)
         row.addStretch(1)
-        button = QPushButton("Download")
+        button = AnimatedButton("Download")
         button.setProperty("role", "small")
         button.setCursor(Qt.CursorShape.PointingHandCursor)
         button.clicked.connect(lambda _checked=False, item=model: on_download(item))
@@ -488,7 +489,7 @@ class JexterPage(QWidget):
 
         header = QHBoxLayout()
         header.setContentsMargins(0, 0, 0, 0)
-        self._setup_back_btn = QPushButton("←  Back to commands")
+        self._setup_back_btn = AnimatedButton("←  Back to commands")
         self._setup_back_btn.setProperty("role", "ghost")
         self._setup_back_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._setup_back_btn.clicked.connect(self._close_setup)
@@ -549,7 +550,7 @@ class JexterPage(QWidget):
         mic_header.setContentsMargins(0, 0, 0, 0)
         mic_header.addWidget(label("Microphone", "fieldLabel"))
         mic_header.addStretch(1)
-        self._test_mic_btn = QPushButton("Test microphone")
+        self._test_mic_btn = AnimatedButton("Test microphone")
         self._test_mic_btn.setProperty("role", "small")
         self._test_mic_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._test_mic_btn.setToolTip(
@@ -656,7 +657,7 @@ class JexterPage(QWidget):
         self._progress.setTextVisible(True)
         self._progress.hide()
         progress_row.addWidget(self._progress, 1)
-        self._cancel_btn = QPushButton("Cancel")
+        self._cancel_btn = AnimatedButton("Cancel")
         self._cancel_btn.setProperty("role", "small")
         self._cancel_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._cancel_btn.clicked.connect(self._cancel_download)

@@ -50,6 +50,10 @@ LocalKit (formerly Project Hub; the exe, data folder `%LOCALAPPDATA%\ProjectHub`
 - If a future project needs an external package, library, executable, tool, service, or process, report it clearly before adding it: what it is, why it is needed, and its cost/risk (install, licensing, network use, maintenance). Never add it silently or assume it is available. If a feature cannot be built without an outside dependency, leave it out and explain why.
 - When adding a project, keep `tests/test_offline.py` guardrails, `--self-check`/`--smoke-test`, tests, and `README.md` in sync.
 
+## Look and motion
+
+Palette = cool neutrals (`#F4F6FC` page, `#171A33` text, `#E3E6F2` borders), yellow `#F5C518` primary, indigo `#4A44D6` accent; change colours in `ui/theme.py` only. All motion is in `ui/motion.py` (Qt Core/Gui/Widgets only): use `AnimatedButton` instead of `QPushButton` and `AnimatedStack` instead of `QStackedWidget` in new UI. For work that runs in the background call `button.begin()` when it starts and `button.finish(ok)` when it ends (or `set_feedback("auto")` for instant actions). Motion must stay off when `motion.enabled()` is false (offscreen tests, Windows animations off).
+
 ## Optional app update
 
 `core/updater.py` (network, second module allowed beside `jexter_downloads.py`), `ui/update_banner.py`, checkbox on `ui/home_page.py`, started from `MainWindow.start_update_check()` (never in `--smoke-test`). Owner-approved: optional, silent when offline. Rules to keep:

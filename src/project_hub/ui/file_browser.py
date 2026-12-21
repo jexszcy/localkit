@@ -33,10 +33,11 @@ from .file_icons import file_icon, folder_icon, kind_color
 from .searching import HighlightDelegate
 from .tree_scan import TreeScanSignals, TreeScanTask
 from .widgets import label, setup_table, table_frame
+from .motion import AnimatedButton, AnimatedStack
 
-_MUTED = QColor("#857E6D")
-_INK = QColor("#1E1B12")
-_ACCENT = QColor("#8A5A00")
+_MUTED = QColor("#6C7192")
+_INK = QColor("#171A33")
+_ACCENT = QColor("#4A44D6")
 _ENTRY_ROLE = Qt.ItemDataRole.UserRole
 _TREE_LOADING_MESSAGE = (
     "Searching this folder and its subfolders…\n"
@@ -156,7 +157,7 @@ class FileBrowser(QWidget):
         nav_head.addWidget(label("BROWSE FILES ON THIS PC", "eyebrow"))
         nav_head.addStretch(1)
         for key, text, location in locations():
-            button = QPushButton(text)
+            button = AnimatedButton(text)
             button.setProperty("role", "small")
             button.setCursor(Qt.CursorShape.PointingHandCursor)
             button.setEnabled(bool(location) and Path(location).is_dir())
@@ -165,7 +166,7 @@ class FileBrowser(QWidget):
                 button.clicked.connect(lambda _checked=False, target=location: self._open_place(target))
             nav_head.addWidget(button)
             setattr(self, f"_{key}_btn", button)
-        self._this_pc_btn = QPushButton("This PC")
+        self._this_pc_btn = AnimatedButton("This PC")
         self._this_pc_btn.setProperty("role", "small")
         self._this_pc_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._this_pc_btn.setToolTip("Show drives and locations")
@@ -176,7 +177,7 @@ class FileBrowser(QWidget):
         path_row = QHBoxLayout()
         path_row.setContentsMargins(0, 0, 0, 0)
         path_row.setSpacing(10)
-        self._up_btn = QPushButton("↑  Up")
+        self._up_btn = AnimatedButton("↑  Up")
         self._up_btn.setProperty("role", "small")
         self._up_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._up_btn.setToolTip("Go up to the parent folder")
@@ -218,7 +219,7 @@ class FileBrowser(QWidget):
         self._search.textChanged.connect(self._search_changed)
         contents_layout.addWidget(self._search)
 
-        self._stack = QStackedWidget()
+        self._stack = AnimatedStack()
         self._table = _FileTable(0, 4)
         self._table.setAccessibleName("Files in this folder")
         self._table.setTextElideMode(Qt.TextElideMode.ElideMiddle)
@@ -273,11 +274,11 @@ class FileBrowser(QWidget):
                 "select a file and press Enter or click Choose to use it here. Nothing is changed while browsing."
             )
         footer.addWidget(label(hint, "hint"), 1)
-        self._cancel_btn = QPushButton("Cancel")
+        self._cancel_btn = AnimatedButton("Cancel")
         self._cancel_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._cancel_btn.clicked.connect(self.cancelled.emit)
         footer.addWidget(self._cancel_btn)
-        self._choose_btn = QPushButton("Add items" if self._multi else "Choose file")
+        self._choose_btn = AnimatedButton("Add items" if self._multi else "Choose file")
         self._choose_btn.setProperty("role", "primary")
         self._choose_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._choose_btn.setEnabled(False)

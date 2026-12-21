@@ -262,6 +262,14 @@ counts as permission until it is given in writing.
 4. Register the page in `MainWindow._create_page` in `src\project_hub\ui\main_window.py`.
 5. Update the offline guardrails (`tests\test_offline.py`), `--self-check`/`--smoke-test`, tests, and this README.
 
+## Look and motion
+
+Flat design: cool off-white surfaces, deep-indigo text, the yellow brand colour for primary actions, and indigo as the complementary accent (focus rings, selection, hover tints). Motion lives in `ui/motion.py`:
+
+- **Pages** slide and fade: the old page glides out while the new one glides in (`AnimatedStack`, also used for in-page panels). Home project rows rise in one after another.
+- **Buttons** (`AnimatedButton`) grow slightly on hover and shrink on press. Action buttons (Convert, Create ZIP, Extract, Organize, Optimize, Update now, Refresh) turn their text into a spinner while the work runs, then a drawn check (or a cross on failure), then the text returns. Clicks are ignored while a button is loading.
+- Motion is skipped when Windows' "Show animations" setting is off or `LOCALKIT_NO_ANIMATION` is set. Tests run with it off and turn it on explicitly in `tests/test_motion.py`.
+
 ## Optional app update
 
 The home page has a **Check for updates when online** checkbox (on by default, saved in `%LOCALAPPDATA%\ProjectHub\update.json`). When on, LocalKit makes one request to the GitHub releases API for this project at startup. Offline, or on any error, nothing happens and nothing is shown. If the latest release is a newer `MAJOR.MINOR.PATCH` than the running one, a banner offers **Update now** or **Later**.
