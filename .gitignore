@@ -1,0 +1,53 @@
+# Environments and build output
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+artifacts/
+.coverage
+htmlcov/
+
+# Secrets and personal config: never commit these. Copy the *.example files instead.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.kdbx
+secrets.*
+*.local.json
+*.local.toml
+*.local.yaml
+
+# Claude Code / AI tool local state (machine-specific, may hold paths and proxy settings)
+.claude/*
+!.claude/settings.local.example.json
+.headroom_wrap_marker.json
+.tokensave/
+.serena/
+.cursor/
+.aider*
+
+# Editors and OS
+.idea/
+.vscode/
+*.swp
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Local app data that must never be published (the app writes these under %LOCALAPPDATA%, not here)
+*.db
+*.sqlite
+*.log
+*.gguf
+*.wav
+opened_apps.json
+machine_profile.json
+aliases.json
+launchers.json

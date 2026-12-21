@@ -1,0 +1,16 @@
+{
+  "_comment": "Copy to .claude/settings.local.json and fill in. Optional: LocalKit itself needs no keys or tokens. This only configures your own Claude Code session on this machine.",
+  "env": {
+    "ANTHROPIC_BASE_URL": "<OPTIONAL: your local proxy address, e.g. http://127.0.0.1:PORT, or delete the whole env block>"
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume",
+        "hooks": [
+          { "type": "command", "command": "<OPTIONAL: full path to a tool you want to run at session start, or delete the hooks block>", "timeout": 10 }
+        ]
+      }
+    ]
+  }
+}

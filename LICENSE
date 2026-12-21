@@ -1,0 +1,60 @@
+LocalKit - Proprietary License (All Rights Reserved)
+
+Copyright (c) 2026 Jexter (GitHub: jexszcy). All rights reserved.
+
+This is NOT an open-source license. The source code in this repository is published so it can be read and so
+the software can be downloaded and used. It is not free for anyone to copy, modify, or reuse.
+
+1. WHAT YOU MAY DO
+   a. Download the released LocalKit.exe from this repository's Releases page and run it on your own computers
+      for personal or internal use, free of charge.
+   b. Read the source code on GitHub to understand how the software works. Using GitHub's own features that its
+      Terms of Service allow for public repositories (viewing, and forking within GitHub) does not give you any
+      other right described in section 2.
+   c. Work on the code if the owner has added you as a collaborator on this repository. A collaborator may use,
+      modify, and submit changes to the code only for the purpose of working on this project, for as long as the
+      owner keeps them added, and only as the owner permits.
+
+2. WHAT YOU MAY NOT DO without the owner's prior written permission
+   a. Copy, reuse, reproduce, or incorporate any part of the source code, assets, icons, or documentation into
+      another project, product, or service.
+   b. Modify, adapt, translate, decompile, or create derivative works of the software or its source code.
+   c. Redistribute, republish, sublicense, sell, rent, or host the software, its source code, or any modified
+      version of either, on any platform.
+   d. Use the software or code for a commercial purpose, or offer it as part of a service.
+   e. Remove or change this license, copyright notices, or credits.
+   f. Use the code, documentation, or software to train a machine-learning model.
+
+3. CONTRIBUTIONS
+   Only collaborators the owner has added may contribute. By submitting a change (a pull request, patch, or
+   suggestion), you confirm you have the right to submit it and you give the owner a perpetual, worldwide,
+   royalty-free, irrevocable license to use, modify, and relicense it as part of this project. Contributing does
+   not give you any ownership of, or any right to reuse, the project.
+
+4. GETTING A LICENSE TO REUSE OR CONTRIBUTE
+   To reuse the code, contribute, or ask to be added as a collaborator, email the owner at
+   jextertomas@gmail.com with the subject "LocalKit license request" and include:
+     - who you are (name, and your GitHub username if you have one);
+     - what you want to do (reuse part of the code, contribute, or something else) and in what project;
+     - whether it is personal, open-source, or commercial use.
+   The owner decides each request individually. Permission counts only when it is given in writing by the
+   owner. Silence, or the existence of this repository on a public website, is never permission.
+
+5. THIRD-PARTY COMPONENTS
+   LocalKit includes or depends on third-party software, including Qt for Python (PySide6, licensed under the
+   LGPL v3 and other terms) and pypdf (BSD-3-Clause). Those components stay under their own licenses, which are
+   not changed by this license, and nothing here limits your rights under them.
+
+6. NO WARRANTY, AND DESTRUCTIVE TOOLS
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE, AND NON-INFRINGEMENT. Some tools in LocalKit (Storage Cleaner, Machine
+   Optimizer, Files & Folders Organizer) delete, uninstall, or move files and run Windows maintenance commands.
+   Deleting is permanent and cannot be undone. You use these tools at your own risk and are responsible for your
+   data and backups. IN NO EVENT SHALL THE OWNER BE LIABLE FOR ANY CLAIM, DAMAGES, DATA LOSS, OR OTHER LIABILITY
+   ARISING FROM THE SOFTWARE OR ITS USE, TO THE MAXIMUM EXTENT PERMITTED BY LAW.
+
+7. TERMINATION
+   Your rights under this license end automatically if you break any of its terms. The owner may end a
+   collaborator's access at any time.
+
+All rights not expressly granted are reserved by the owner.

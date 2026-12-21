@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "project-hub"
+version = "2.0.1"
+description = "Offline desktop hub for local tools, starting with a files and folders organizer."
+requires-python = ">=3.11"
+license = "LicenseRef-Proprietary"
+license-files = ["LICENSE"]
+dependencies = [
+    "PySide6==6.12.1",
+    "pypdf==6.21.4",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pyinstaller==6.22.3",
+    "pillow==13.0.0",
+]
+
+[project.gui-scripts]
+project-hub = "project_hub.__main__:main"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+project_hub = ["assets/*"]
