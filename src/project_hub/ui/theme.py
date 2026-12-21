@@ -27,7 +27,7 @@ QToolTip { background-color: #171A33; color: #FFFFFF; border: none; padding: 6px
 
 /* Typography */
 QLabel[role="wordmark"] { font-size: 18px; font-weight: 700; color: #171A33; }
-QLabel[role="eyebrow"] { font-size: 11px; font-weight: 700; color: #4A44D6; }
+QLabel[role="eyebrow"] { font-size: 11px; font-weight: 700; color: #171A33; }
 QLabel[role="heroTitle"] { font-size: 40px; font-weight: 700; color: #171A33; }
 QLabel[role="heroSubtitle"] { font-size: 16px; color: #4F5478; }
 QLabel[role="pageTitle"] { font-size: 19px; font-weight: 700; color: #171A33; }
@@ -46,7 +46,7 @@ QLabel[role="placeholderTitle"] { font-size: 18px; font-weight: 700; color: #2B2
 QLabel#iconTile { background-color: #E8EAFD; border-radius: 18px; }
 QLabel#plusBadge {
     background-color: #E8EAFD;
-    color: #4A44D6;
+    color: #171A33;
     border-radius: 28px;
     font-size: 26px;
     font-weight: 600;
@@ -78,7 +78,7 @@ QLabel#pillLocal {
 }
 QLabel#protoPill {
     background-color: #E8EAFD;
-    color: #3E39B8;
+    color: #171A33;
     border: 1px solid #C5C9F4;
     border-radius: 11px;
     padding: 2px 9px;
@@ -90,7 +90,7 @@ QFrame#protoNote {
     border: 1px solid #C5C9F4;
     border-radius: 9px;
 }
-QFrame#protoNote QLabel { color: #3E39B8; font-size: 13px; }
+QFrame#protoNote QLabel { color: #171A33; font-size: 13px; }
 QLabel#countPill {
     background-color: #EEF0F8;
     color: #4F5478;
@@ -114,7 +114,7 @@ QFrame#card { background-color: #FFFFFF; border: 1px solid #E3E6F2; border-radiu
 QFrame#listRow { background-color: #FFFFFF; border: 1px solid #E3E6F2; border-radius: 14px; }
 QFrame#listRow:hover { background-color: #F6F7FF; border-color: #C5C9F4; }
 QLabel[role="rowTitle"] { font-size: 19px; font-weight: 700; color: #171A33; }
-QLabel[role="rowNumber"] { font-size: 12px; font-weight: 700; color: #4A44D6; }
+QLabel[role="rowNumber"] { font-size: 12px; font-weight: 700; color: #171A33; }
 QLabel[role="rowBody"] { font-size: 14px; color: #4F5478; }
 QFrame#emptyCard { background-color: #F8F9FD; border: 1px dashed #CBD0E6; border-radius: 16px; }
 QFrame#tableFrame { background-color: #FFFFFF; border: 1px solid #E3E6F2; border-radius: 10px; }
@@ -153,7 +153,7 @@ QPushButton[role="primary"]:disabled {
 QPushButton[role="ghost"] {
     background-color: transparent;
     border: 1px solid transparent;
-    color: #4A44D6;
+    color: #171A33;
     padding: 7px 10px;
 }
 QPushButton[role="ghost"]:hover { background-color: #EDEFFD; }
@@ -263,10 +263,10 @@ QScrollBar::handle:horizontal:hover { background: #AEB4D4; }
 QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal { width: 0; background: transparent; }
 QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal { background: transparent; }
 QSplitter::handle { background: transparent; }
-QListWidget#folderList { background: transparent; border: none; outline: 0; padding: 0; selection-color: #4A44D6; }
+QListWidget#folderList { background: transparent; border: none; outline: 0; padding: 0; selection-color: #171A33; }
 QListWidget#folderList::item { border-radius: 8px; margin: 1px 0; padding: 8px 10px; border: 1px solid transparent; }
 QListWidget#folderList::item:hover { background-color: #F3F4FE; }
-QListWidget#folderList::item:selected { background-color: #E8EAFD; border: 1px solid #C5C9F4; color: #4A44D6; }
+QListWidget#folderList::item:selected { background-color: #E8EAFD; border: 1px solid #C5C9F4; color: #171A33; }
 
 /* Notes */
 QFrame#formatBar { background-color: #F8F9FD; border: 1px solid #E3E6F2; border-radius: 11px; }
@@ -283,7 +283,7 @@ QPushButton[role="format"] {
 }
 QPushButton[role="format"]:hover { background-color: #EDEFFD; border-color: #C5C9F4; }
 QPushButton[role="format"]:pressed { background-color: #DDE0FB; }
-QPushButton[role="format"]:checked { background-color: #DDE0FB; border-color: #C5C9F4; color: #3E39B8; }
+QPushButton[role="format"]:checked { background-color: #DDE0FB; border-color: #C5C9F4; color: #171A33; }
 QPushButton[role="format"]:focus { border: 2px solid #4A44D6; padding: 4px 7px; }
 QPushButton[role="format"]:disabled { background-color: transparent; border-color: transparent; color: #9A9FBE; }
 QPushButton[role="format"][fmt="bold"] { font-weight: 800; }

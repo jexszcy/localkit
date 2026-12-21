@@ -39,7 +39,7 @@ from .motion import AnimatedButton, AnimatedStack
 
 _MUTED = QColor("#6C7192")
 _INK = QColor("#171A33")
-_ACCENT = QColor("#4A44D6")
+_ACCENT = QColor("#2B2F52")
 _PATH_ROLE = Qt.ItemDataRole.UserRole
 _ENTRY_ROLE = Qt.ItemDataRole.UserRole + 1
 
