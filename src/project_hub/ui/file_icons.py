@@ -11,21 +11,21 @@ from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPixmap
 from ..core.filekinds import broad_file_type, file_extension
 
 KIND_COLORS: dict[str, str] = {
-    "Documents": "#2563EB",
-    "Spreadsheets": "#15803D",
-    "Presentations": "#C2410C",
+    "Documents": "#1D4ED8",
+    "Spreadsheets": "#166534",
+    "Presentations": "#9A3412",
     "Data & Tables": "#0F766E",
     "Images": "#7C3AED",
-    "Audio": "#DB2777",
+    "Audio": "#A81B5B",
     "Video": "#B91C1C",
-    "Ebooks & Reading": "#B45309",
-    "Code & Technical": "#0891B2",
+    "Ebooks & Reading": "#92400E",
+    "Code & Technical": "#0E6680",
     "Archives & Backups": "#78350F",
     "Fonts": "#4F46E5",
     "Programs & Installers": "#475569",
-    "Other Files": "#8A9691",
+    "Other Files": "#55605C",
 }
-UNKNOWN_COLOR = "#8A9691"
+UNKNOWN_COLOR = "#55605C"
 FOLDER_COLOR = "#E0A800"
 
 
@@ -43,8 +43,10 @@ def _badge(label: str, color: str) -> QIcon:
     painter.setBrush(QColor(color))
     painter.drawRoundedRect(QRectF(3, 3, 58, 58), 13, 13)
     painter.setPen(QColor("#FFFFFF"))
-    size = 18 if len(label) > 3 else 22
-    painter.setFont(QFont("Segoe UI", size, QFont.Weight.Bold))
+    font = QFont("Segoe UI")
+    font.setWeight(QFont.Weight.Bold)
+    font.setPixelSize(17 if len(label) > 3 else 23)  # pixels, so screen DPI can't clip the badge
+    painter.setFont(font)
     painter.drawText(QRectF(3, 3, 58, 58), Qt.AlignmentFlag.AlignCenter, label)
     painter.end()
     return QIcon(pixmap)

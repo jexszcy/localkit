@@ -1,6 +1,6 @@
-# Setting up LocalKit
+# Setting up ToolKits
 
-LocalKit is a local-only Windows desktop app (Python + PySide6). **It needs no accounts, API keys, tokens, or
+ToolKits is a local-only Windows desktop app (Python + PySide6). **It needs no accounts, API keys, tokens, or
 `.env` file**, and nothing here ever asks you to paste a secret. If you only want to use it, download
 `LocalKit.exe` from the [Releases](../../releases) page and double-click it. The rest of this file is for
 running it from source, testing it, and building the exe.
@@ -61,7 +61,7 @@ The folder is still named `ProjectHub` on purpose, so data from earlier versions
 
 ## License
 
-LocalKit is proprietary and source-available (see [LICENSE](LICENSE)): you may run the released exe and read the
+ToolKits is proprietary and source-available (see [LICENSE](LICENSE)): you may run the released exe and read the
 code. You may not reuse, modify, or redistribute the code unless the owner has added you as a collaborator or
 given you written permission. Running it from source for your own testing is fine; building your own project from
 it is not. To ask for a license or to contribute, email jextertomas@gmail.com (details in the README).
@@ -82,7 +82,7 @@ it is not. To ask for a license or to contribute, email jextertomas@gmail.com (d
 Paste this into Claude Code, Codex, Cursor, or any coding agent opened in the cloned repository:
 
 ```text
-Set up LocalKit on this Windows PC from source. Follow SETUP.md in this repository exactly.
+Set up ToolKits on this Windows PC from source. Follow SETUP.md in this repository exactly.
 1. Check that Python 3.11+ is installed (python --version). If it is not, stop and tell me; do not install it yourself.
 2. Create a virtual environment at .venv and install requirements-dev.txt with that environment's pip.
 3. Run the unit tests with QT_QPA_PLATFORM=offscreen and report the pass/fail counts.
@@ -98,6 +98,6 @@ I ask. If a step fails, show me the exact error and the command that produced it
 - **`python` is not recognized**: install Python 3.11+ from python.org and tick "Add python.exe to PATH".
 - **`pip install` fails on PySide6**: update pip (`python -m pip install --upgrade pip`) and make sure you are on
   64-bit Python.
-- **Build says the exe is in use**: close LocalKit (check Task Manager for `LocalKit.exe`) and run it again.
+- **Build says the exe is in use**: close ToolKits (check Task Manager for `LocalKit.exe`) and run it again.
 - **Machine Optimizer asks for permission**: that is the Windows administrator prompt for DISM, SFC, and drive
   checks. Declining it only skips those steps.

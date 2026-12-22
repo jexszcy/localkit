@@ -12,7 +12,7 @@ from . import __version__
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="LocalKit", description="Local-only desktop tools.")
+    parser = argparse.ArgumentParser(prog="ToolKits", description="Local-only desktop tools.")
     parser.add_argument("--version", action="store_true", help="Show the version and exit.")
     parser.add_argument("--self-check", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--smoke-test", action="store_true", help=argparse.SUPPRESS)
@@ -26,7 +26,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.version:
         if sys.stdout is not None:
-            print(f"LocalKit {__version__}")
+            print(f"ToolKits {__version__}")
         return 0
 
     if args.self_check:

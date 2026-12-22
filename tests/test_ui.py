@@ -360,7 +360,7 @@ class UiFlowTests(unittest.TestCase):
         choose_in_browser("letter.txt")
         self.assertEqual(
             [page._target_combo.itemText(index) for index in range(page._target_combo.count())],
-            ["PDF document (.pdf)", "Word document (.docx)"],
+            ["PDF document (.pdf), basic characters only", "Word document (.docx)"],
         )
         # The popup must show the full list of targets, not a clipped/scrolling view.
         page._target_combo.showPopup()
@@ -409,14 +409,15 @@ class UiFlowTests(unittest.TestCase):
         self.assertFalse(page._target_combo.isEnabled())
         self.assertFalse(page._convert_btn.isEnabled())
 
-        # Leaving and reopening starts from a clean slate.
+        # Switching tools and coming back keeps the chosen file.
+        chosen = page._source
         page._back_btn.click()
         self.app.processEvents()
         self.assertIs(self.window._stack.currentWidget(), self.window._home)
         self.window.open_project("file-converter")
         self.app.processEvents()
-        self.assertIs(page._content_stack.currentWidget(), page._start_state)
-        self.assertIsNone(page._source)
+        self.assertIs(page._content_stack.currentWidget(), page._workspace)
+        self.assertEqual(page._source, chosen)
         self.assertTrue(txt_path.is_file())
 
     def test_monitor_page_shows_live_readings_and_stops_its_timer(self) -> None:

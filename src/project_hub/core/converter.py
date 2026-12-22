@@ -1,7 +1,9 @@
 """Offline file conversions: CSV/Excel, Word/PDF/text, and common image formats.
 
-Only the standard library, pypdf, and Qt's image codecs are used. No file is
-uploaded and the source file is never modified.
+Where Microsoft Word is installed, documents are laid out by Word itself, so the result
+looks like the original. Otherwise the standard library, pypdf, and Qt's image codecs are used
+and those conversions are labelled "text only". No file is uploaded and the source file is
+never modified.
 """
 
 from __future__ import annotations
@@ -10,12 +12,15 @@ import csv
 import io
 import posixpath
 import re
+import tempfile
 import zipfile
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable
 from xml.etree import ElementTree as ET
 
+from . import office
 from .filekinds import file_extension
 
 # Office files identify their parts with XML namespace names. These are labels,
@@ -56,18 +61,57 @@ class Conversion:
     target_suffix: str
     label: str
     handler: Callable[[Path, Path], None]
+    fidelity: str = ""  # one plain sentence about what the result keeps
 
 
 def conversions_for(path: Path | str) -> list[Conversion]:
     """Return the conversions offered for a file, based on its extension."""
     suffix = file_extension(Path(path))
-    matches = [conversion for conversion in _CONVERSIONS if conversion.source_suffix == suffix]
+    matches = []
+    for conversion in _CONVERSIONS:
+        if conversion.source_suffix != suffix:
+            continue
+        best = _best(conversion)
+        matches.append(best)
+        # Word's PDF import is slow and can fail, so plain text stays a choice.
+        if suffix == "pdf" and conversion.target_suffix == "docx" and best.handler is not conversion.handler:
+            matches.append(replace(conversion, label=f"{conversion.label}, text only", fidelity=_TEXT_ONLY_NOTE))
     if suffix in _IMAGE_FORMATS:
         for target, label in _IMAGE_TARGETS:
             if _IMAGE_FORMATS[suffix] == _IMAGE_FORMATS[target]:
                 continue
             matches.append(Conversion(suffix, target, f"{label} (.{target})", _convert_image))
     return matches
+
+
+def _best(conversion: Conversion) -> Conversion:
+    """Swap in Microsoft Word when this PC has it; otherwise say what will be lost."""
+    key = (conversion.source_suffix, conversion.target_suffix)
+    if key not in _WORD:
+        return conversion
+    note, plain_note = _WORD[key]
+    if not office.available():
+        return replace(conversion, label=f"{conversion.label}, {plain_note}", fidelity=_NO_WORD_NOTE)
+
+    def run(source: Path, target: Path) -> None:
+        try:
+            if key[0] == "docx":
+                office.convert(source, target)
+                return
+            # A throwaway name, because Word balks at a file it once failed on. Text is
+            # re-encoded so Word cannot misread it.
+            with tempfile.TemporaryDirectory() as folder:
+                copy = Path(folder) / f"{Path(folder).name}.{key[0]}"
+                if key[0] == "txt":
+                    copy.write_text(_read_text(source), encoding="utf-8-sig")
+                else:
+                    copy.write_bytes(source.read_bytes())
+                office.convert(copy, target)
+        except office.OfficeError as exc:
+            hint = " The text-only choice still works." if key[0] == "pdf" else ""
+            raise ConversionError(f"{exc}{hint}") from exc
+
+    return replace(conversion, handler=run, fidelity=note)
 
 
 def output_path_for(
@@ -91,6 +135,15 @@ def output_path_for(
             return candidate
         index += 1
     raise ConversionError("There are too many converted copies with the same name. Rename or remove some.")
+
+
+def unused_path(wanted: Path) -> Path:
+    """wanted, or "name (2).ext", "name (3).ext"… so a new output never overwrites a file."""
+    candidate, index = wanted, 2
+    while candidate.exists():
+        candidate = wanted.with_name(f"{wanted.stem} ({index}){wanted.suffix}")
+        index += 1
+    return candidate
 
 
 def convert_file(
@@ -262,6 +315,7 @@ def _xlsx_to_csv(source: Path, target: Path) -> None:
     try:
         with zipfile.ZipFile(source) as archive:
             shared = _shared_strings(archive)
+            dates = _date_styles(archive)
             sheet_path = _first_sheet_path(archive)
             data = archive.read(sheet_path)
         root = ET.fromstring(data)
@@ -280,7 +334,7 @@ def _xlsx_to_csv(source: Path, target: Path) -> None:
             reference = cell.get("r", "")
             column = _column_index(reference) if reference else next_column
             next_column = column + 1
-            values[column] = _cell_value(cell, shared)
+            values[column] = _cell_value(cell, shared, dates)
         if values:
             width = max(values) + 1
             rows.append([values.get(index, "") for index in range(width)])
@@ -354,7 +408,38 @@ def _natural_key(name: str) -> tuple[object, ...]:
     return tuple(int(piece) if piece.isdigit() else piece.lower() for piece in re.split(r"(\d+)", name))
 
 
-def _cell_value(cell: ET.Element, shared: list[str]) -> str:
+def _date_styles(archive: zipfile.ZipFile) -> set[str]:
+    """Indexes of the cell styles that display a number as a date or time."""
+    try:
+        root = ET.fromstring(archive.read("xl/styles.xml"))
+    except (KeyError, ET.ParseError):
+        return set()
+    custom = {
+        node.get("numFmtId"): re.sub(r'"[^"]*"|\[[^\]]*\]|\\.', "", node.get("formatCode", ""))
+        for node in root.iter()
+        if _local(node.tag) == "numFmt"
+    }
+    builtin = {str(number) for number in (*range(14, 23), 45, 46, 47)}
+    formats = next((node for node in root if _local(node.tag) == "cellXfs"), None)
+    return {
+        str(index)
+        for index, style in enumerate(formats if formats is not None else [])
+        if style.get("numFmtId") in builtin or re.search("[ymdhs]", custom.get(style.get("numFmtId"), ""), re.I)
+    }
+
+
+def _excel_date(value: str) -> str:
+    try:
+        serial = float(value)
+        moment = datetime(1899, 12, 30) + timedelta(seconds=round(serial * 86400))
+    except (ValueError, OverflowError):
+        return value
+    if serial < 1:
+        return moment.strftime("%H:%M:%S")
+    return moment.strftime("%Y-%m-%d" if serial == int(serial) else "%Y-%m-%d %H:%M:%S")
+
+
+def _cell_value(cell: ET.Element, shared: list[str], dates: set[str] = frozenset()) -> str:
     kind = cell.get("t", "")
     if kind == "inlineStr":
         return "".join(node.text or "" for node in cell.iter() if _local(node.tag) == "t")
@@ -367,6 +452,8 @@ def _cell_value(cell: ET.Element, shared: list[str]) -> str:
             return ""
     if kind == "b":
         return "TRUE" if value == "1" else "FALSE"
+    if value and kind in ("", "n") and cell.get("s") in dates:
+        return _excel_date(value)
     return value
 
 
@@ -602,9 +689,12 @@ def _pdf_to_docx(source: Path, target: Path) -> None:
 
 def _convert_image(source: Path, target: Path) -> None:
     from PySide6.QtCore import Qt
-    from PySide6.QtGui import QImage, QPainter
+    from PySide6.QtGui import QImage, QImageReader, QPainter
 
-    image = QImage(str(source))
+    reader = QImageReader(str(source))
+    reader.setDecideFormatFromContent(True)
+    reader.setAutoTransform(True)  # keep phone photos the right way up
+    image = reader.read()
     if image.isNull():
         raise ConversionError(
             f"Couldn't read {source.name}. The image may be damaged or use an unsupported format."
@@ -637,3 +727,12 @@ _CONVERSIONS: tuple[Conversion, ...] = (
     Conversion("txt", "pdf", "PDF document (.pdf)", _text_to_pdf),
     Conversion("txt", "docx", "Word document (.docx)", _text_to_docx),
 )
+
+# (source, target) -> (what the Word result keeps, label suffix without Word)
+_WORD: dict[tuple[str, str], tuple[str, str]] = {
+    ("docx", "pdf"): ("Looks like the original: fonts, images, tables, headers and page breaks.", "text only"),
+    ("pdf", "docx"): ("Word rebuilds layout, images and tables as editable content. Check complex pages.", "text only"),
+    ("txt", "pdf"): ("Keeps every character and line as typed.", "basic characters only"),
+}
+_TEXT_ONLY_NOTE = "Plain text only: quick, but no layout or images."
+_NO_WORD_NOTE = "Microsoft Word isn't installed here, so formatting is not kept."

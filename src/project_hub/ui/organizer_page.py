@@ -57,10 +57,16 @@ from .folder_browser import FolderBrowser
 from .searching import HighlightDelegate
 from .theme import asset_pixmap
 from .tree_scan import TreeScanSignals, TreeScanTask
-from .widgets import label, offline_pill, page_icon, setup_table, table_frame, top_bar
+from .dropping import accept_drop
+from .widgets import (
+    label,
+    project_bar,
+    setup_table,
+    table_frame,
+)
 from .motion import AnimatedButton, AnimatedStack
 
-_MUTED = QColor("#6C7192")
+_MUTED = QColor("#5C6184")
 _INK = QColor("#171A33")
 _ACCENT = QColor("#2B2F52")
 _PATH_ROLE = Qt.ItemDataRole.UserRole
@@ -220,6 +226,7 @@ class OrganizerPage(QWidget):
         self._update_mode_description()
         self._update_undo_button()
         self._update_actions()
+        accept_drop(self, lambda path: self.load_folder(path) if path.is_dir() else None)
 
     # ------------------------------------------------------------------ UI setup
 
@@ -228,29 +235,14 @@ class OrganizerPage(QWidget):
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(0)
 
-        bar, bar_layout = top_bar()
-        bar_layout.setContentsMargins(24, 11, 24, 11)
-        bar_layout.setSpacing(12)
-        self._back_btn = AnimatedButton("←  All projects")
-        self._back_btn.setProperty("role", "ghost")
-        self._back_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._back_btn.setToolTip("Back to the project menu")
-        self._back_btn.clicked.connect(self._go_back)
-        bar_layout.addWidget(self._back_btn)
-        divider = QFrame()
-        divider.setObjectName("vDivider")
-        divider.setFixedSize(1, 22)
-        bar_layout.addWidget(divider)
-        bar_layout.addWidget(page_icon("files-organizer.png"))
-        bar_layout.addWidget(label("Files Organizer", "pageTitle"))
-        bar_layout.addStretch(1)
+        bar, self._back_btn = project_bar("Files Organizer", self._go_back, icon="files-organizer.png")
+        bar_layout = bar.layout()
         self._undo_btn = AnimatedButton("Undo last")
         self._undo_btn.setProperty("role", "small")
         self._undo_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._undo_btn.setShortcut("Ctrl+Z")
         self._undo_btn.clicked.connect(self._undo_last)
         bar_layout.addWidget(self._undo_btn)
-        bar_layout.addWidget(offline_pill())
         outer.addWidget(bar)
 
         body = QVBoxLayout()
@@ -267,7 +259,7 @@ class OrganizerPage(QWidget):
         picker_head = QHBoxLayout()
         picker_head.setContentsMargins(0, 0, 0, 0)
         picker_head.setSpacing(12)
-        picker_head.addWidget(label("ORGANIZE A FOLDER", "eyebrow"))
+        picker_head.addWidget(label("Organize a folder", "sectionTitle"))
         picker_head.addStretch(1)
         picker_head.addWidget(
             label("Only loose files inside the folder move. Existing subfolders stay put.", "hint")
@@ -285,7 +277,6 @@ class OrganizerPage(QWidget):
         self._path_field.setAccessibleName("Selected folder")
         path_row.addWidget(self._path_field, 1)
         self._browse_btn = AnimatedButton("Browse folder…")
-        self._browse_btn.setProperty("role", "primary")
         self._browse_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._browse_btn.setShortcut("Ctrl+O")
         self._browse_btn.setToolTip("Choose the folder to organize (Ctrl+O)")
@@ -330,7 +321,7 @@ class OrganizerPage(QWidget):
         icon.setFixedSize(84, 84)
         icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
         icon.setPixmap(
-            asset_pixmap("app.png").scaled(
+            asset_pixmap("files-organizer.png").scaled(
                 58, 58, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation
             )
         )
@@ -406,6 +397,7 @@ class OrganizerPage(QWidget):
                 QHeaderView.ResizeToContents,
             ],
         )
+        self._contents_table.setColumnHidden(1, True)  # the badge already shows the kind; names need the room
         self._contents_table.cellDoubleClicked.connect(self._open_contents_row)
         self._contents_delegate = HighlightDelegate(self._contents_table)
         self._contents_table.setItemDelegate(self._contents_delegate)
@@ -435,7 +427,7 @@ class OrganizerPage(QWidget):
         right_layout.addLayout(right_head)
         right_layout.addSpacing(10)
 
-        right_layout.addWidget(label("GROUPING METHOD", "eyebrow"))
+        right_layout.addWidget(label("Grouping method", "sectionTitle"))
         right_layout.addSpacing(5)
         self._mode_combo = QComboBox()
         self._mode_combo.setObjectName("modeCombo")
@@ -454,6 +446,8 @@ class OrganizerPage(QWidget):
         right_layout.addSpacing(6)
 
         self._progress = QProgressBar()
+
+        self._progress.setAccessibleName("Organizing progress")
         self._progress.setTextVisible(False)
         self._progress.setRange(0, 1)
         self._progress.setValue(0)
@@ -493,7 +487,7 @@ class OrganizerPage(QWidget):
                 QHeaderView.ResizeMode.Stretch,
             ],
         )
-        self._preview_table.setColumnWidth(0, 190)
+        self._preview_table.setColumnWidth(0, 140)
         self._preview_table.setTextElideMode(Qt.TextElideMode.ElideRight)
         self._preview_table.cellDoubleClicked.connect(self._open_preview_row)
         self._preview_stack.addWidget(table_frame(self._preview_table))

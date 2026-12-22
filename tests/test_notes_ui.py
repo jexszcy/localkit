@@ -139,7 +139,10 @@ class NotesUiTests(unittest.TestCase):
     def test_home_menu_lists_notes_and_navigation_works(self) -> None:
         self.assertEqual(
             [card.project.id for card in self.window._home._cards],
-            ["files-organizer", "notes", "file-converter", "archive-manager", "cleaner", "optimizer", "monitor", "jexter"],
+            [
+                "files-organizer", "renamer", "duplicates", "archive-manager", "notes", "file-converter",
+                "pdf-tools", "images", "cleaner", "optimizer", "monitor", "passwords", "jexter",
+            ],
         )
         self.assertEqual(self.window._home.findChildren(type(self.window._home._cards[0]))[0].objectName(), "listRow")
         names = {c.project.id: c.project.name for c in self.window._home._cards}
@@ -343,6 +346,25 @@ class NotesUiTests(unittest.TestCase):
         self.assertEqual(page._empty_title.text(), "No notes yet")
         self.assertEqual(page._empty_action_btn.text(), "New note")
         self.assertEqual(self.stored_notes(), [])
+
+    def test_search_highlights_matches_in_list_and_editor(self) -> None:
+        page = self.open_notes()
+        self.make_note(page, title="Shopping", body="Buy Apples and more apples")
+        self.wait_saved(page)
+
+        page._search.setText("apple")
+        self.app.processEvents()
+        marks = [(s.cursor.selectedText(), s.format.background().color().name()) for s in page._editor.extraSelections()]
+        self.assertEqual([m[0] for m in marks], ["Apple", "apple"])
+        self.assertTrue(all(m[1].lower() == "#ffd84d" for m in marks))
+        snippet = page._list.itemWidget(page._list.item(0)).findChild(QLabel, "noteRowSnippet")
+        self.assertIn("background-color:#FFD84D", snippet.text())
+        self.assertEqual(page._editor.toPlainText(), "Buy Apples and more apples")  # display only
+        self.assertNotIn("FFD84D", page._editor.toHtml().upper())
+
+        page._search.setText("")
+        self.app.processEvents()
+        self.assertEqual(page._editor.extraSelections(), [])
 
     def test_rich_content_persists_and_reloads_after_reopen(self) -> None:
         page = self.open_notes()

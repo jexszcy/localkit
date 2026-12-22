@@ -4,8 +4,14 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import (
+    QEvent,
+    Qt,
+    QTimer,
+    Signal,
+)
 from PySide6.QtWidgets import (
+    QApplication,
     QFrame,
     QHBoxLayout,
     QHeaderView,
@@ -13,13 +19,22 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QProgressBar,
     QPushButton,
+    QStackedWidget,
     QTableWidget,
     QVBoxLayout,
     QWidget,
 )
 
+from ..projects import PROJECTS
 from .theme import asset_pixmap
 from .motion import AnimatedButton
+
+
+PRIVACY_NOTE = (
+    "Everything runs on this PC. The only internet use is BIT's optional voice and local brain "
+    "setup (after you approve each download) and the optional update check, which you can turn "
+    "off on the home page."
+)
 
 
 class PathField(QLineEdit):
@@ -40,22 +55,11 @@ def label(text: str, role: str | None = None, *, wrap: bool = False, parent: QWi
     return widget
 
 
-def offline_pill() -> QLabel:
-    pill = QLabel("●  Local-first · No accounts")
-    pill.setObjectName("pillLocal")
-    pill.setToolTip(
-        "Everything runs on this PC. The only internet use is BIT's optional voice "
-        "and local brain setup (after you approve each download) and the optional "
-        "update check, which you can turn off on the home page."
-    )
-    return pill
-
-
 def top_bar() -> tuple[QFrame, QHBoxLayout]:
     bar = QFrame()
     bar.setObjectName("topBar")
     layout = QHBoxLayout(bar)
-    layout.setContentsMargins(28, 14, 28, 14)
+    layout.setContentsMargins(26, 14, 26, 13)
     layout.setSpacing(12)
     return bar, layout
 
@@ -66,11 +70,13 @@ def set_status(target: QLabel, text: str, role: str = "hint") -> None:
     target.setText(text)
     target.style().unpolish(target)
     target.style().polish(target)
+    QApplication.sendEvent(target, QEvent(QEvent.Type.StyleChange))  # re-measure the padded box
 
 
 def busy_bar() -> QProgressBar:
     """A thin bar that animates while something runs; the caller shows it only then."""
     bar = QProgressBar()
+    bar.setAccessibleName("Working")
     bar.setRange(0, 0)
     bar.setTextVisible(False)
     bar.setFixedHeight(6)
@@ -94,33 +100,34 @@ def page_icon(asset: str, size: int = 24) -> QLabel:
 def project_bar(
     title: str, on_back: Callable[[], None], icon: str = ""
 ) -> tuple[QFrame, QPushButton]:
-    """The standard project top bar (same margins, divider, and pill as Archive Manager etc.)."""
+    """Page header: title over a one-line summary. Page actions are added after it.
+
+    The sidebar replaced the visible back button; it stays, hidden, for callers that trigger it.
+    """
     bar, layout = top_bar()
-    layout.setContentsMargins(24, 11, 24, 11)
-    back = AnimatedButton("←  All projects")
-    back.setProperty("role", "ghost")
-    back.setCursor(Qt.CursorShape.PointingHandCursor)
-    back.setToolTip("Back to the project menu")
+    back = AnimatedButton("All tools", bar)
+    back.hide()
     back.clicked.connect(lambda _checked=False: on_back())
-    layout.addWidget(back)
-    divider = QFrame()
-    divider.setObjectName("vDivider")
-    divider.setFixedSize(1, 22)
-    layout.addWidget(divider)
-    if icon:
-        layout.addWidget(page_icon(icon))
-    layout.addWidget(label(title, "pageTitle"))
+    column = QVBoxLayout()
+    column.setSpacing(1)
+    column.addWidget(label(title, "pageTitle"))
+    summary = next((item.summary for item in PROJECTS if (item.icon or f"{item.id}.png") == icon), "")
+    if summary:
+        column.addWidget(label(summary, "pageSummary"))
+    layout.addLayout(column)
     layout.addStretch(1)
-    layout.addWidget(offline_pill())
     return bar, back
 
 
-def content_card() -> tuple[QFrame, QVBoxLayout]:
+def content_card(*, flat: bool = False) -> tuple[QFrame, QVBoxLayout]:
     """A white card with the same inner padding the other projects use, so nothing touches an edge."""
     card = QFrame()
-    card.setObjectName("card")
+    card.setObjectName("sheet" if flat else "card")  # flat: the page itself, no box
     layout = QVBoxLayout(card)
-    layout.setContentsMargins(22, 20, 22, 20)
+    if flat:
+        layout.setContentsMargins(0, 0, 0, 0)
+    else:
+        layout.setContentsMargins(22, 20, 22, 20)
     layout.setSpacing(10)
     return card, layout
 
@@ -144,11 +151,13 @@ def setup_table(table: QTableWidget, headers: list[str], modes: list[QHeaderView
     table.verticalHeader().setDefaultSectionSize(34)
     table.horizontalHeader().setFixedHeight(36)
     table.horizontalHeader().setHighlightSections(False)
+    table.horizontalHeader().setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
     table.horizontalHeader().setMinimumSectionSize(44)
     table.setShowGrid(False)
     table.setAlternatingRowColors(True)
     table.setWordWrap(False)
     table.setCornerButtonEnabled(False)
+    table.setTabKeyNavigation(False)  # Tab leaves the table; arrow keys move inside it
     table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
     table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
     table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
@@ -164,3 +173,18 @@ def table_frame(table: QTableWidget) -> QFrame:
     layout.setSpacing(0)
     layout.addWidget(table)
     return frame
+
+
+def when_on_screen(page: QWidget, callback: Callable[[], None]) -> None:
+    """Run callback now, or when the user returns to this page if another tool is showing."""
+    stack = page.parentWidget()
+    if not isinstance(stack, QStackedWidget) or stack.currentWidget() is page:
+        callback()
+        return
+
+    def arrived(_index: int) -> None:
+        if stack.currentWidget() is page:
+            stack.currentChanged.disconnect(arrived)
+            QTimer.singleShot(0, page, callback)
+
+    stack.currentChanged.connect(arrived)

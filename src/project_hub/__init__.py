@@ -1,3 +1,3 @@
-"""LocalKit: local-only desktop tools (package name kept as project_hub)."""
+"""ToolKits: local-only desktop tools (package name kept as project_hub)."""
 
-__version__ = "2.5.1"
+__version__ = "2.6.0"

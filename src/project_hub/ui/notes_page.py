@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import html
+import re
 import sqlite3
 from datetime import datetime
 from pathlib import Path
@@ -12,7 +14,9 @@ from PySide6.QtGui import (
     QColor,
     QFont,
     QKeyEvent,
+    QKeySequence,
     QMouseEvent,
+    QShortcut,
     QTextBlock,
     QTextCharFormat,
     QTextCursor,
@@ -37,7 +41,11 @@ from PySide6.QtWidgets import (
 )
 
 from ..core.notes_store import UNTITLED, Note, NotesStore, default_db_path
-from .widgets import label, offline_pill, page_icon, top_bar
+from .widgets import (
+    page_icon,
+    label,
+    project_bar,
+)
 from .motion import AnimatedButton, AnimatedStack
 
 CHECK_OPEN = "☐"
@@ -45,6 +53,7 @@ CHECK_DONE = "☑"
 _CHECK_MARKS = (CHECK_OPEN, CHECK_DONE)
 _CHECK_PREFIXES = (CHECK_OPEN + " ", CHECK_DONE + " ")
 _HIGHLIGHT = "#FFF1A8"
+_SEARCH_HIGHLIGHT = "#FFD84D"
 _BODY_PT = 11.0
 _HEADING_PT = {1: 20.0, 2: 16.0}
 _AUTOSAVE_MS = 700
@@ -146,7 +155,21 @@ def _format_stamp(value: str) -> str:
     return stamp.strftime("%Y-%m-%d")
 
 
-def _make_row(note: Note) -> QWidget:
+def _highlight_html(text: str, query: str) -> str:
+    """Escape `text` and wrap case-insensitive matches of `query` in a highlight span."""
+    query = query.strip()
+    if not query:
+        return html.escape(text)
+    pieces = re.split(f"({re.escape(query)})", text, flags=re.IGNORECASE)
+    return "".join(
+        f'<span style="background-color:{_SEARCH_HIGHLIGHT}">{html.escape(piece)}</span>'
+        if index % 2
+        else html.escape(piece)
+        for index, piece in enumerate(pieces)
+    )
+
+
+def _make_row(note: Note, query: str = "") -> QWidget:
     row = QWidget()
     row.setObjectName("noteRow")
     row.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
@@ -157,8 +180,10 @@ def _make_row(note: Note) -> QWidget:
     top = QHBoxLayout()
     top.setContentsMargins(0, 0, 0, 0)
     top.setSpacing(6)
-    title = QLabel(note.display_title)
+    title = QLabel(_highlight_html(note.display_title, query) if query.strip() else note.display_title)
     title.setObjectName("noteRowTitle")
+    if query.strip():
+        title.setTextFormat(Qt.TextFormat.RichText)
     title.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
     top.addWidget(title, 1)
     stamp = QLabel(_format_stamp(note.updated_at))
@@ -170,7 +195,12 @@ def _make_row(note: Note) -> QWidget:
     snippet = QLabel()
     snippet.setObjectName("noteRowSnippet")
     snippet.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
-    snippet.setText(snippet.fontMetrics().elidedText(snippet_text, Qt.TextElideMode.ElideRight, 246))
+    elided = snippet.fontMetrics().elidedText(snippet_text, Qt.TextElideMode.ElideRight, 246)
+    if query.strip():
+        snippet.setTextFormat(Qt.TextFormat.RichText)
+        snippet.setText(_highlight_html(elided, query))
+    else:
+        snippet.setText(elided)
     layout.addWidget(snippet)
     return row
 
@@ -197,6 +227,9 @@ class NotesPage(QWidget):
         self._build_ui()
         if self._open_store():
             self._rebuild_list(keep_current=False)
+        QShortcut(QKeySequence("Ctrl+F"), self, lambda: self._search.setFocus())
+        leave = QShortcut(QKeySequence("Esc"), self._editor, self._list.setFocus)
+        leave.setContext(Qt.ShortcutContext.WidgetShortcut)
 
     # ------------------------------------------------------------------ UI setup
 
@@ -205,23 +238,7 @@ class NotesPage(QWidget):
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(0)
 
-        bar, bar_layout = top_bar()
-        bar_layout.setContentsMargins(24, 11, 24, 11)
-        bar_layout.setSpacing(12)
-        self._back_btn = AnimatedButton("←  All projects")
-        self._back_btn.setProperty("role", "ghost")
-        self._back_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._back_btn.setToolTip("Back to the project menu")
-        self._back_btn.clicked.connect(self._go_back)
-        bar_layout.addWidget(self._back_btn)
-        divider = QFrame()
-        divider.setObjectName("vDivider")
-        divider.setFixedSize(1, 22)
-        bar_layout.addWidget(divider)
-        bar_layout.addWidget(page_icon("notes.png"))
-        bar_layout.addWidget(label("Rich Notes", "pageTitle"))
-        bar_layout.addStretch(1)
-        bar_layout.addWidget(offline_pill())
+        bar, self._back_btn = project_bar("Rich Notes", self._go_back, icon="notes.png")
         outer.addWidget(bar)
 
         body = QVBoxLayout()
@@ -258,7 +275,7 @@ class NotesPage(QWidget):
         head.addWidget(self._count_pill)
         layout.addLayout(head)
 
-        self._new_btn = AnimatedButton("+  New note")
+        self._new_btn = AnimatedButton("New note")
         self._new_btn.setProperty("role", "primary")
         self._new_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._new_btn.setToolTip("Create a new note (Ctrl+N)")
@@ -321,7 +338,7 @@ class NotesPage(QWidget):
         title_row.setSpacing(8)
         title_row.addWidget(self._title_edit, 1)
         self._delete_btn = AnimatedButton("Delete")
-        self._delete_btn.setProperty("role", "ghost")
+        self._delete_btn.setProperty("role", "danger")
         self._delete_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._delete_btn.setToolTip("Delete this note (asks first)")
         self._delete_btn.clicked.connect(self._delete_note)
@@ -464,10 +481,7 @@ class NotesPage(QWidget):
         layout.setContentsMargins(36, 30, 36, 30)
         layout.setSpacing(0)
         layout.addStretch(1)
-        badge = QLabel("✎")
-        badge.setObjectName("plusBadge")
-        badge.setFixedSize(72, 72)
-        badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        badge = page_icon("notes.png", 56)
         layout.addWidget(badge, 0, Qt.AlignmentFlag.AlignHCenter)
         layout.addSpacing(18)
         self._empty_title = label("", "emptyTitle")
@@ -480,7 +494,6 @@ class NotesPage(QWidget):
         layout.addWidget(self._empty_body, 0, Qt.AlignmentFlag.AlignHCenter)
         layout.addSpacing(20)
         self._empty_action_btn = AnimatedButton("New note")
-        self._empty_action_btn.setProperty("role", "primary")
         self._empty_action_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._empty_action_btn.setMinimumWidth(140)
         self._empty_action_btn.clicked.connect(self._empty_action)
@@ -599,7 +612,7 @@ class NotesPage(QWidget):
             self._save_timer.stop()
             self._current_id = None
             self._dirty = False
-            _set_wrapped_text(self._db_error_detail, f"LocalKit could not open:\n{self._db_path}\n\n{exc}")
+            _set_wrapped_text(self._db_error_detail, f"ToolKits could not open:\n{self._db_path}\n\n{exc}")
             self._editor_stack.setCurrentWidget(self._db_error_state)
             self._new_btn.setEnabled(False)
             self._search.setEnabled(False)
@@ -645,9 +658,10 @@ class NotesPage(QWidget):
             for row, note in enumerate(notes):
                 item = QListWidgetItem()
                 item.setData(_SORT_ROLE, note.id)
+                item.setData(Qt.ItemDataRole.AccessibleTextRole, note.title or "Untitled note")
                 item.setSizeHint(QSize(0, 64))
                 self._list.addItem(item)
-                self._list.setItemWidget(item, _make_row(note))
+                self._list.setItemWidget(item, _make_row(note, query))
                 if note.id == wanted:
                     selected_row = row
             if notes and selected_row < 0:
@@ -683,8 +697,33 @@ class NotesPage(QWidget):
         for row in range(self._list.count()):
             item = self._list.item(row)
             if item is not None and item.data(_SORT_ROLE) == note.id:
-                self._list.setItemWidget(item, _make_row(note))
+                self._list.setItemWidget(item, _make_row(note, self._search.text()))
                 return
+
+    def _apply_search_highlight(self, *, scroll: bool = False) -> None:
+        """Mark every match of the search text in the open note (display only, never saved)."""
+        query = self._search.text().strip()
+        selections: list[QTextEdit.ExtraSelection] = []
+        first: QTextCursor | None = None
+        if query and self._current_id is not None:
+            document = self._editor.document()
+            fmt = QTextCharFormat()
+            fmt.setBackground(QColor(_SEARCH_HIGHLIGHT))
+            found = document.find(query)
+            while not found.isNull():
+                selection = QTextEdit.ExtraSelection()
+                selection.cursor = found
+                selection.format = fmt
+                selections.append(selection)
+                if first is None:
+                    first = QTextCursor(found)
+                found = document.find(query, found)
+        self._editor.setExtraSelections(selections)
+        if scroll and first is not None:
+            first.clearSelection()
+            first.setPosition(selections[0].cursor.selectionStart())
+            self._editor.setTextCursor(first)
+            self._editor.ensureCursorVisible()
 
     def _search_changed(self, _text: str) -> None:
         if self._loading or self._store is None:
@@ -692,6 +731,7 @@ class NotesPage(QWidget):
         if self._current_id is not None and not self._flush_save():
             return
         self._rebuild_list(keep_current=True)
+        self._apply_search_highlight(scroll=True)
 
     def _selection_changed(self, current: QListWidgetItem | None, previous: QListWidgetItem | None) -> None:
         if self._loading_list:
@@ -825,6 +865,7 @@ class NotesPage(QWidget):
             self._dirty = False
         finally:
             self._loading = False
+        self._apply_search_highlight(scroll=True)
         self._hide_error()
         self._editor_stack.setCurrentWidget(self._editor_card)
         self._save_status.setText("Saved")

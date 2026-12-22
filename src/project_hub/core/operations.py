@@ -299,7 +299,9 @@ def _undo_payload(journal_path: Path, payload: dict) -> UndoResult:
     for record in records:
         source = Path(record["from"])
         destination = Path(record["to"])
-        if os.path.lexists(source):
+        # A rename that only changed letter case "exists" under both spellings on Windows.
+        case_only = str(source).casefold() == str(destination).casefold()
+        if os.path.lexists(source) and not case_only:
             raise OrganizerError(
                 f"Cannot undo: {source} already exists again. Move or rename it first."
             )

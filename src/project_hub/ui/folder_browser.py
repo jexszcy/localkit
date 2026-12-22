@@ -37,7 +37,7 @@ from .file_icons import file_icon, folder_icon, kind_color
 from .widgets import label, setup_table, table_frame
 from .motion import AnimatedButton, AnimatedStack
 
-_MUTED = QColor("#6C7192")
+_MUTED = QColor("#5C6184")
 _INK = QColor("#171A33")
 _ACCENT = QColor("#2B2F52")
 _PATH_ROLE = Qt.ItemDataRole.UserRole
@@ -68,8 +68,11 @@ class FolderBrowser(QWidget):
     folder_chosen = Signal(object)
     cancelled = Signal()
 
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(
+        self, parent: QWidget | None = None, *, choose_hint: str = "Organize the files directly inside"
+    ) -> None:
         super().__init__(parent)
+        self._choose_hint = choose_hint
         self.setObjectName("folderBrowser")
         self._current: Path | None = None
         self._build_ui()
@@ -93,7 +96,7 @@ class FolderBrowser(QWidget):
         nav_head = QHBoxLayout()
         nav_head.setContentsMargins(0, 0, 0, 0)
         nav_head.setSpacing(6)
-        nav_head.addWidget(label("BROWSE FOLDERS ON THIS PC", "eyebrow"))
+        nav_head.addWidget(label("Folders on this PC", "sectionTitle"))
         nav_head.addStretch(1)
         for key, text, location in _locations():
             button = AnimatedButton(text)
@@ -116,7 +119,7 @@ class FolderBrowser(QWidget):
         path_row = QHBoxLayout()
         path_row.setContentsMargins(0, 0, 0, 0)
         path_row.setSpacing(10)
-        self._up_btn = AnimatedButton("↑  Up")
+        self._up_btn = AnimatedButton("Up")
         self._up_btn.setProperty("role", "small")
         self._up_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._up_btn.setToolTip("Go up to the parent folder")
@@ -237,6 +240,7 @@ class FolderBrowser(QWidget):
                 "Click a folder to preview it. Double-click or press Enter to open a folder; double-click "
                 "a file on the right to open it in its app. Nothing moves while browsing.",
                 "hint",
+                wrap=True,
             ),
             1,
         )
@@ -465,7 +469,7 @@ class FolderBrowser(QWidget):
             self._choose_btn.setText("Choose folder")
             self._choose_btn.setEnabled(False)
             self._choose_btn.setToolTip(
-                "Drives can't be organized directly. Open the drive and choose a folder inside it."
+                "A whole drive can't be chosen. Open the drive and choose a folder inside it."
             )
             return
         name = target.name or str(target)
@@ -474,7 +478,7 @@ class FolderBrowser(QWidget):
         )
         self._choose_btn.setText(text)
         self._choose_btn.setEnabled(True)
-        self._choose_btn.setToolTip(f"Organize the files directly inside:\n{target}")
+        self._choose_btn.setToolTip(f"{self._choose_hint}:\n{target}")
 
     def _choose(self) -> None:
         target = self._selected_path() or self._current

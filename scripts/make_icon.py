@@ -189,7 +189,67 @@ def build_bit_icon() -> Image.Image:
     return _composite_glyph(canvas, glyph)
 
 
+def build_pdf_tools_icon() -> Image.Image:
+    """Red tile with two stacked white pages."""
+    canvas = _tile((250, 128, 114), (210, 62, 52))
+    glyph, draw = _glyph()
+    draw.rounded_rectangle([360, 190, 790, 740], radius=60, fill=(255, 214, 208, 255))
+    draw.rounded_rectangle([234, 284, 664, 834], radius=60, fill=WHITE)
+    for y in (452, 552, 652):
+        draw.rounded_rectangle([312, y, 586, y + 40], radius=20, fill=(218, 72, 62, 255))
+    return _composite_glyph(canvas, glyph)
+
+
+def build_images_icon() -> Image.Image:
+    """Magenta tile with a white picture frame: sun over hills."""
+    canvas = _tile((214, 132, 240), (156, 68, 196))
+    glyph, draw = _glyph()
+    draw.rounded_rectangle([188, 250, 836, 774], radius=84, fill=WHITE)
+    draw.ellipse([300, 344, 420, 464], fill=(244, 190, 60, 255))
+    draw.polygon([(250, 700), (452, 470), (580, 614), (654, 540), (776, 700)], fill=(168, 80, 208, 255))
+    return _composite_glyph(canvas, glyph)
+
+
+def build_renamer_icon() -> Image.Image:
+    """Slate tile with a white name field and text cursor."""
+    canvas = _tile((132, 146, 178), (74, 86, 120))
+    glyph, draw = _glyph()
+    draw.rounded_rectangle([168, 370, 856, 654], radius=70, fill=WHITE)
+    draw.rounded_rectangle([250, 486, 520, 538], radius=26, fill=(92, 106, 142, 255))
+    draw.rounded_rectangle([596, 296, 636, 728], radius=20, fill=(255, 214, 102, 255))
+    for y in (262, 724):
+        draw.rounded_rectangle([540, y, 692, y + 40], radius=20, fill=(255, 214, 102, 255))
+    return _composite_glyph(canvas, glyph)
+
+
+def build_duplicates_icon() -> Image.Image:
+    """Amber-brown tile with two identical white cards."""
+    canvas = _tile((232, 160, 92), (180, 96, 40))
+    glyph, draw = _glyph()
+    draw.rounded_rectangle([212, 220, 622, 690], radius=70, fill=(255, 226, 190, 255))
+    draw.rounded_rectangle([402, 334, 812, 804], radius=70, fill=WHITE)
+    for y in (500, 606):
+        draw.rounded_rectangle([486, y, 728, y + 44], radius=22, fill=(196, 112, 52, 255))
+    return _composite_glyph(canvas, glyph)
+
+
+def build_passwords_icon() -> Image.Image:
+    """Dark ink tile with a yellow padlock."""
+    canvas = _tile((70, 74, 108), (26, 28, 52))
+    glyph, draw = _glyph()
+    draw.rounded_rectangle([346, 190, 678, 560], radius=166, outline=WHITE, width=76)
+    draw.rounded_rectangle([248, 444, 776, 830], radius=80, fill=(245, 197, 24, 255))
+    draw.ellipse([462, 562, 562, 662], fill=INK)
+    draw.rounded_rectangle([488, 630, 536, 732], radius=22, fill=INK)
+    return _composite_glyph(canvas, glyph)
+
+
 ICONS = {
+    "pdf-tools": build_pdf_tools_icon,
+    "images": build_images_icon,
+    "renamer": build_renamer_icon,
+    "duplicates": build_duplicates_icon,
+    "passwords": build_passwords_icon,
     "app": build_app_icon,
     "files-organizer": build_files_organizer_icon,
     "notes": build_notes_icon,
@@ -215,6 +275,9 @@ def main() -> None:
     chevron = Image.new("RGBA", (32, 32), (0, 0, 0, 0))
     ImageDraw.Draw(chevron).line([(8, 12), (16, 20), (24, 12)], fill=(112, 102, 82, 255), width=4, joint="curve")
     chevron.resize((16, 16), Image.Resampling.LANCZOS).save(ASSETS / "chevron.png")
+    check = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+    ImageDraw.Draw(check).line([(14, 34), (27, 47), (50, 19)], fill=(255, 255, 255, 255), width=9, joint="curve")
+    check.resize((16, 16), Image.Resampling.LANCZOS).save(ASSETS / "check.png")
     print("Icons written to", ASSETS)
 
 

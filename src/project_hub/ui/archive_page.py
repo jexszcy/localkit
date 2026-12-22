@@ -40,10 +40,17 @@ from ..core.filekinds import broad_file_type, format_size
 from .browsing import open_with_default_app, plural
 from .file_browser import FileBrowser
 from .file_icons import file_icon, folder_icon, kind_color
-from .widgets import PathField, label, offline_pill, page_icon, setup_table, table_frame, top_bar
+from .dropping import accept_drop
+from .widgets import (
+    label,
+    PathField,
+    project_bar,
+    setup_table,
+    table_frame,
+)
 from .motion import AnimatedButton, AnimatedStack
 
-_MUTED = QColor("#6C7192")
+_MUTED = QColor("#5C6184")
 _INK = QColor("#171A33")
 _ACCENT = QColor("#2B2F52")
 _ENTRY_ROLE = Qt.ItemDataRole.UserRole
@@ -131,6 +138,7 @@ class ArchivePage(QWidget):
 
         self._build_ui()
         self._reset()
+        accept_drop(self, self._dropped)
 
     # ------------------------------------------------------------------ UI setup
 
@@ -139,23 +147,7 @@ class ArchivePage(QWidget):
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(0)
 
-        bar, bar_layout = top_bar()
-        bar_layout.setContentsMargins(24, 11, 24, 11)
-        bar_layout.setSpacing(12)
-        self._back_btn = AnimatedButton("←  All projects")
-        self._back_btn.setProperty("role", "ghost")
-        self._back_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._back_btn.setToolTip("Back to the project menu")
-        self._back_btn.clicked.connect(self.back_requested.emit)
-        bar_layout.addWidget(self._back_btn)
-        divider = QFrame()
-        divider.setObjectName("vDivider")
-        divider.setFixedSize(1, 22)
-        bar_layout.addWidget(divider)
-        bar_layout.addWidget(page_icon("archive-manager.png"))
-        bar_layout.addWidget(label("Archive Manager", "pageTitle"))
-        bar_layout.addStretch(1)
-        bar_layout.addWidget(offline_pill())
+        bar, self._back_btn = project_bar("Archive Manager", self.back_requested.emit, icon="archive-manager.png")
         outer.addWidget(bar)
 
         body = QVBoxLayout()
@@ -201,8 +193,6 @@ class ArchivePage(QWidget):
         card_layout = QVBoxLayout(card)
         card_layout.setContentsMargins(34, 30, 34, 32)
         card_layout.setSpacing(0)
-        card_layout.addWidget(label("ZIP & ARCHIVE TOOLS", "eyebrow"))
-        card_layout.addSpacing(8)
         card_layout.addWidget(label("Zip files, open archives", "emptyTitle"))
         card_layout.addSpacing(10)
         card_layout.addWidget(
@@ -231,7 +221,7 @@ class ArchivePage(QWidget):
         buttons.addStretch(1)
         card_layout.addLayout(buttons)
         card_layout.addSpacing(22)
-        card_layout.addWidget(label("WHAT YOU CAN DO", "sectionLabel"))
+        card_layout.addWidget(label("What you can do", "sectionLabel"))
         card_layout.addSpacing(8)
         card_layout.addWidget(
             label(
@@ -267,8 +257,6 @@ class ArchivePage(QWidget):
         card_layout = QVBoxLayout(card)
         card_layout.setContentsMargins(24, 22, 24, 22)
         card_layout.setSpacing(0)
-        card_layout.addWidget(label("NEW ZIP ARCHIVE", "eyebrow"))
-        card_layout.addSpacing(8)
         card_layout.addWidget(label("Choose what to zip", "panelTitle"))
         card_layout.addSpacing(6)
         card_layout.addWidget(
@@ -335,12 +323,13 @@ class ArchivePage(QWidget):
         card_layout.addLayout(source_buttons)
         card_layout.addSpacing(18)
 
-        card_layout.addWidget(label("ARCHIVE NAME", "eyebrow"))
+        card_layout.addWidget(label("Archive name", "sectionTitle"))
         card_layout.addSpacing(8)
         self._name_field = QLineEdit()
         self._name_field.setPlaceholderText("Archive name")
         self._name_field.setAccessibleName("Archive name")
         self._name_field.setMaxLength(120)
+        self._name_field.returnPressed.connect(lambda: self._create_btn.click())
         card_layout.addWidget(self._name_field)
         card_layout.addSpacing(8)
         self._name_hint = label("", "hint", wrap=True)
@@ -474,6 +463,7 @@ class ArchivePage(QWidget):
         self._add_files_btn.clicked.connect(self._browse_items)
         actions.addWidget(self._add_files_btn)
         self._delete_btn = AnimatedButton("Delete selected")
+        self._delete_btn.setProperty("role", "danger")
         self._delete_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._delete_btn.setToolTip("Remove the selected items from this ZIP")
         self._delete_btn.clicked.connect(self._delete_selected)
@@ -506,10 +496,13 @@ class ArchivePage(QWidget):
 
     # -------------------------------------------------------------------- public
 
+    def _dropped(self, path: Path) -> None:
+        if path.is_file() and path.name.lower().endswith((".zip", ".tar", ".tgz", ".tar.gz", ".tar.bz2", ".tar.xz")):
+            self._open_archive(path)
+
     def prepare(self) -> None:
-        self._generation += 1
-        self._busy = False
-        self._reset()
+        if not self._sources and self._archive is None:  # keep work in progress when coming back
+            self._reset()
 
     def cancel_work(self) -> None:
         self._generation += 1

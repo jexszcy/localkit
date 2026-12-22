@@ -35,7 +35,7 @@ from .tree_scan import TreeScanSignals, TreeScanTask
 from .widgets import label, setup_table, table_frame
 from .motion import AnimatedButton, AnimatedStack
 
-_MUTED = QColor("#6C7192")
+_MUTED = QColor("#5C6184")
 _INK = QColor("#171A33")
 _ACCENT = QColor("#2B2F52")
 _ENTRY_ROLE = Qt.ItemDataRole.UserRole
@@ -154,7 +154,7 @@ class FileBrowser(QWidget):
         nav_head = QHBoxLayout()
         nav_head.setContentsMargins(0, 0, 0, 0)
         nav_head.setSpacing(6)
-        nav_head.addWidget(label("BROWSE FILES ON THIS PC", "eyebrow"))
+        nav_head.addWidget(label("Files on this PC", "sectionTitle"))
         nav_head.addStretch(1)
         for key, text, location in locations():
             button = AnimatedButton(text)
@@ -177,7 +177,7 @@ class FileBrowser(QWidget):
         path_row = QHBoxLayout()
         path_row.setContentsMargins(0, 0, 0, 0)
         path_row.setSpacing(10)
-        self._up_btn = AnimatedButton("↑  Up")
+        self._up_btn = AnimatedButton("Up")
         self._up_btn.setProperty("role", "small")
         self._up_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._up_btn.setToolTip("Go up to the parent folder")
@@ -273,7 +273,7 @@ class FileBrowser(QWidget):
                 "Double-click a folder to open it. Double-click a file to open it in its app, or "
                 "select a file and press Enter or click Choose to use it here. Nothing is changed while browsing."
             )
-        footer.addWidget(label(hint, "hint"), 1)
+        footer.addWidget(label(hint, "hint", wrap=True), 1)
         self._cancel_btn = AnimatedButton("Cancel")
         self._cancel_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._cancel_btn.clicked.connect(self.cancelled.emit)

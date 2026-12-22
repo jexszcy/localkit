@@ -1,7 +1,7 @@
-# LocalKit
+# ToolKits
 
 A local-only Windows desktop hub for small productivity tools, built with Python and PySide6.
-It opens on a project menu and ships eight projects: **Files Organizer**, **Rich Notes**, **File Converter**, **Archive Manager**, **Storage Cleaner**, **Machine Optimizer**, **Hardware Monitor**, and **Local AI Assistant BIT** (a prototype). The home screen is a plain list with one row per project: number, name, full description, feature line, and an Open button (the whole row is clickable).
+It opens on a project menu and ships thirteen projects: **Files Organizer**, **Rich Notes**, **File Converter**, **Archive Manager**, **PDF Tools**, **Image Tools**, **Bulk Renamer**, **Duplicate Finder**, **Password Generator**, **Storage Cleaner**, **Machine Optimizer**, **Hardware Monitor**, and **Local AI Assistant BIT** (a prototype). A sidebar lists every tool in groups (Files, Documents and media, This PC, Extras), so you can switch tools in one click; below a 1180 px window it shrinks to icons with tooltips. `Ctrl+K` or `Alt+Left` returns to **All tools**, which has a **Find a tool** box (`Ctrl+F`, Enter opens the first match) and one clickable row per tool. Unsaved notes are saved before another tool opens. A tool that is still working carries on while you use another, and shows its confirmation when you return to it.
 Files and folders are listed with colored, per-kind icons (with a gray default for unrecognized files) everywhere you browse or preview them. Double-clicking a file in any in-app browser, file list, or saved-path field opens it with its Windows-associated app; if no app is set up for that file type or the file is gone, a clear message explains why.
 
 Nothing in this app connects to a network while you use it: no accounts, cloud sync, telemetry, update checks, or background downloads. The one exception is **BIT's optional local voice and brain setup**, which downloads pinned engines and models only after you approve each one; after that, everything runs on this PC too.
@@ -83,7 +83,7 @@ Everything is stored in one local SQLite file at `%LOCALAPPDATA%\ProjectHub\note
 Supported conversions:
 
 - **Spreadsheets** — CSV → Excel workbook (`.xlsx`) and `.xlsx` → CSV.
-- **Documents** — Word (`.docx`) → PDF or plain text (`.txt`); PDF → Word (`.docx`) or plain text; text (`.txt`) → PDF or Word.
+- **Documents** — Word (`.docx`) → PDF or plain text (`.txt`); PDF → Word (`.docx`, or a text-only Word file) or plain text; text (`.txt`) → PDF or Word.
 - **Images** — PNG, JPG/JPEG, BMP, WebP, GIF, and TIFF → PNG, JPG, BMP, or WebP (any format other than the one it already is, e.g. PNG → JPG/WebP/BMP, JPG → PNG/WebP/BMP). Transparent images flattened to JPG get a white background.
 
 ### Limits and safety rules
@@ -92,7 +92,9 @@ Supported conversions:
 - Output is saved next to the original file. Existing files are never overwritten: name clashes become `name (converted).ext`, `name (converted 2).ext`, and so on.
 - If a conversion fails, no partial output file is left behind and the reason is shown inline.
 - PDF text extraction uses `pypdf`. Blank or scanned PDFs have no selectable text and are refused with a message: OCR is not available offline in this app. Password-protected PDFs must have their password removed first.
-- Generated PDF, Word, and Excel files are clean, minimal documents: PDF uses a built-in Helvetica font (characters outside Windows-1252 become `?`), Word export keeps paragraphs/page breaks, and Excel export/import covers cell values in the first worksheet (no styling, formulas, or macros).
+- **Layout is kept by Microsoft Word, when it is installed.** Word → PDF, PDF → Word, and text → PDF are done by the Word on this PC (hidden, source opened read-only, macros disabled), so fonts, images, tables, headers, and page breaks survive. It takes a few seconds per file. PDF → Word is Word's own reconstruction, so check complex pages. An unactivated or reduced-functionality Office can block PDF → Word; pick **Word document (.docx), text only** then.
+- Without Word those conversions are labelled **text only** (or **basic characters only**): a plain Helvetica PDF where characters outside Windows-1252 become `?`, and Word files with paragraphs only.
+- CSV ↔ Excel covers cell values in the first worksheet (no styling, formulas, or macros). Excel dates are written as `YYYY-MM-DD`. Excel itself is not used.
 - Only the modern Office formats above are supported; legacy `.doc`/`.xls`/`.ppt` are not converted.
 - Image conversion uses Qt's built-in codecs; damaged or unsupported images report an error instead of writing a broken file.
 
@@ -112,6 +114,33 @@ Supported conversions:
 - Existing files are never overwritten. New archive names and extraction folders get ` (2)`, ` (3)`, and so on; name clashes inside an extraction folder become `name (2).ext`; duplicate names added to a ZIP are renamed inside the archive. Archive creation never touches the source files.
 - Archive paths are validated before extraction starts: absolute paths, drive letters, `..` segments, and other unsafe member names are rejected so nothing can be written outside the extraction folder. Symlinks and special entries found in TAR archives are skipped and counted; symlinks inside folders being zipped are skipped.
 - Adding to or deleting from a ZIP rewrites it through a temporary file in the same folder and replaces the original only when the rewrite succeeds. Deleting cannot be undone. Invalid characters in a typed archive name are replaced, and archive creation refuses empty selections.
+
+## PDF Tools
+
+Drop PDFs on the page or add them with the in-app browser, pick an action, and click **Create PDF**. Originals are never changed; results are new files next to them, and existing files are never overwritten.
+
+- **Merge** — joins the listed files top to bottom (**Move up** / **Move down** sets the order).
+- **Split** — one PDF per page, in a new `name - split` folder.
+- **Keep or reorder pages** — type pages in the order you want, e.g. `3, 1, 5-7`.
+- **Rotate** — 90° either way or 180°, for the listed pages or all of them.
+
+Password-protected PDFs are refused.
+
+## Image Tools
+
+Batch-makes copies (`name - clean.jpg`) of PNG, JPG, BMP, WebP, and TIFF pictures: optionally smaller (longest side, never upscaled), in another format (JPG, PNG, WebP), and at a chosen quality. The camera's rotation is applied, then all EXIF and text metadata (location, camera, dates) is left out. Animated images are refused.
+
+## Bulk Renamer
+
+Choose a folder, type a pattern (`{name}`, `{date}`, `{n}` / `{nn}` / `{nnn}`), and optionally find-and-replace or change letter case. The table previews every new name; **Rename** stays off while any name clashes or is invalid. File extensions are kept, system and key files are not listed, and **Undo last rename** restores the newest batch (its journal is in `%LOCALAPPDATA%\ProjectHub\rename-undo`).
+
+## Duplicate Finder
+
+Choose or drop a folder; files with identical content (SHA-256) are grouped, most wasted space first. Tick files yourself or use **Tick all extra copies**, then **Delete ticked…**. Deleting is **permanent** and uses the Storage Cleaner's confirmation and protection rules. **Tick all extra copies** leaves sets you ticked by hand alone, and the confirmation names the copy each set keeps. Right before deleting, the files are read again: a file is only removed if an identical copy stays. Empty files, links, system and key files, and online-only cloud files are skipped.
+
+## Password Generator
+
+Random passwords (12–48 characters, chosen character kinds, optional no look-alikes) or pronounceable passphrases (4–8 made-up words), from Python's `secrets`. Nothing is saved. **Copy** asks Windows clipboard history to skip the text and clears the clipboard after one minute or when the app closes.
 
 ## Storage Cleaner
 
@@ -244,20 +273,20 @@ BIT's offscreen UI tests patch `downloads.data_dir` to a temp folder and mock `c
 
 ## License and contributing
 
-LocalKit is **source-available, not open source**. You may download the released `LocalKit.exe` and use it for
+ToolKits is **source-available, not open source**. You may download the released `LocalKit.exe` and use it for
 personal or internal use, and you may read the code. You may **not** copy, reuse, modify, redistribute, or sell
 any part of it, or use it to train AI models, unless the owner gives you written permission. Only collaborators
 the owner has added to this repository may reuse the code or contribute to it. Full terms: [LICENSE](LICENSE).
 
 **Want to reuse the code, contribute, or become a collaborator?** Email **jextertomas@gmail.com** with the subject
-`LocalKit license request`, and tell me who you are (name and GitHub username), what you want to do and in which
+`ToolKits license request`, and tell me who you are (name and GitHub username), what you want to do and in which
 project, and whether it is personal, open-source, or commercial. Each request is decided individually, and nothing
 counts as permission until it is given in writing.
 
 ## Adding a future project
 
 1. Follow **Local-first ground rules** above: keep the project local and standalone, and report any external package, tool, executable, service, or process it needs (what, why, cost/risk) before adding it — never add one silently.
-2. Add a `ProjectInfo` entry in `src\project_hub\projects.py`; the home menu card grid updates automatically.
+2. Add a `ProjectInfo` entry (with `group` and a one-line `summary`) in `src\project_hub\projects.py`; the sidebar and home page update automatically.
 3. Create its page widget under `src\project_hub\ui\`.
 4. Register the page in `MainWindow._create_page` in `src\project_hub\ui\main_window.py`.
 5. Update the offline guardrails (`tests\test_offline.py`), `--self-check`/`--smoke-test`, tests, and this README.
@@ -266,13 +295,13 @@ counts as permission until it is given in writing.
 
 Flat design: cool off-white surfaces, deep-indigo text, the yellow brand colour for primary actions, and indigo as the complementary accent (focus rings, selection, hover tints). Motion lives in `ui/motion.py`:
 
-- **Pages** slide and fade: the old page glides out while the new one glides in (`AnimatedStack`, also used for in-page panels). Home project rows rise in one after another.
+- **Pages** fade and rise when you switch tools; in-page panels slide (`AnimatedStack`).
 - **Buttons** (`AnimatedButton`) grow slightly on hover and shrink on press. Action buttons (Convert, Create ZIP, Extract, Organize, Optimize, Update now, Refresh) turn their text into a spinner while the work runs, then a drawn check (or a cross on failure), then the text returns. Clicks are ignored while a button is loading.
 - Motion is skipped when Windows' "Show animations" setting is off or `LOCALKIT_NO_ANIMATION` is set. Tests run with it off and turn it on explicitly in `tests/test_motion.py`.
 
 ## Optional app update
 
-The home page has a **Check for updates when online** checkbox (on by default, saved in `%LOCALAPPDATA%\ProjectHub\update.json`). When on, LocalKit makes one request to the GitHub releases API for this project at startup. Offline, or on any error, nothing happens and nothing is shown. If the latest release is a newer `MAJOR.MINOR.PATCH` than the running one, a banner offers **Update now** or **Later**.
+The home page has a **Check for updates when online** checkbox (on by default, saved in `%LOCALAPPDATA%\ProjectHub\update.json`). When on, ToolKits makes one request to the GitHub releases API for this project at startup. Offline, or on any error, nothing happens and nothing is shown. If the latest release is a newer `MAJOR.MINOR.PATCH` than the running one, a banner offers **Update now** or **Later**.
 
 - Only a non-draft, non-pre-release build whose `LocalKit.exe` asset lives under this repository's release downloads **and** carries a SHA-256 is offered (GitHub's asset digest, or a `LocalKit.exe.sha256` asset). Size and checksum are verified; a mismatch is discarded.
 - **Update now** downloads `LocalKit.new.exe` beside the running exe, renames the running exe to `LocalKit.old.exe`, moves the new file into place (rolled back if that fails), then restarts. The leftover `.old` file is deleted on the next start. If the exe sits in a folder you can't write to, the swap fails safely and nothing changes.

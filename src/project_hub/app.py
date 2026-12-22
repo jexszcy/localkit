@@ -24,7 +24,7 @@ def create_application(argv: Sequence[str] | None = None) -> QApplication:
         args = ["LocalKit"]
     app = QApplication(args)
     app.setApplicationName("LocalKit")
-    app.setApplicationDisplayName("LocalKit")
+    app.setApplicationDisplayName("ToolKits")
     app.setApplicationVersion(__version__)
     app.setOrganizationName("ProjectHub")
     app.setWindowIcon(app_icon())
@@ -58,8 +58,6 @@ def run(argv: Sequence[str] | None = None, *, smoke_test: bool = False) -> int:
     window = MainWindow(notes_db_path=notes_db)
     window.showMaximized()  # always opens maximized
     if not smoke_test:
-        window.start_intro()
-    if not smoke_test:
         _learn_machine_in_background()
         window.start_update_check()
     if smoke_test:
@@ -72,6 +70,9 @@ def run(argv: Sequence[str] | None = None, *, smoke_test: bool = False) -> int:
             app.processEvents()
             window.open_project("archive-manager")
             app.processEvents()
+            for tool in ("pdf-tools", "images", "renamer", "duplicates", "passwords"):
+                window.open_project(tool)
+                app.processEvents()
             window.open_project("cleaner")  # only reads the installed-apps list; nothing is changed
             app.processEvents()
             window.open_project("optimizer")  # only measures; runs nothing

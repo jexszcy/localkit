@@ -5,20 +5,26 @@ from __future__ import annotations
 from pathlib import Path
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QCloseEvent
-from PySide6.QtWidgets import QMainWindow, QStackedWidget, QVBoxLayout, QWidget
+from PySide6.QtGui import QCloseEvent, QKeySequence, QResizeEvent, QShortcut
+from PySide6.QtWidgets import QHBoxLayout, QMainWindow, QWidget
 
 from ..core import updater
 from ..projects import PROJECTS
 from .archive_page import ArchivePage
 from .cleaner_page import CleanerPage
 from .converter_page import ConverterPage
+from .duplicates_page import DuplicatesPage
 from .home_page import HomePage
+from .images_page import ImagesPage
 from .jexter_page import JexterPage
 from .monitor_page import MonitorPage
 from .notes_page import NotesPage
 from .optimizer_page import OptimizerPage
 from .organizer_page import OrganizerPage
+from .passwords_page import PasswordsPage
+from .pdf_page import PdfPage
+from .renamer_page import RenamerPage
+from .sidebar import Sidebar
 from .theme import app_icon
 from .motion import AnimatedStack
 
@@ -36,27 +42,63 @@ class MainWindow(QMainWindow):
         self._projects = {project.id: project for project in PROJECTS}
         self._pages: dict[str, QWidget] = {}
 
-        self.setWindowTitle("LocalKit")
+        self.setWindowTitle("ToolKits")
         self.setWindowIcon(app_icon())
         self.setMinimumSize(1020, 700)
         self.resize(1240, 820)
 
         root = QWidget()
         root.setObjectName("appRoot")
-        layout = QVBoxLayout(root)
+        layout = QHBoxLayout(root)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
-        self._stack = AnimatedStack()
-        layout.addWidget(self._stack)
+        self._sidebar = Sidebar(PROJECTS)
+        self._sidebar.selected.connect(self._navigate)
+        layout.addWidget(self._sidebar)
+        self._stack = AnimatedStack(vertical=True)
+        layout.addWidget(self._stack, 1)
         self.setCentralWidget(root)
 
         self._home = HomePage(PROJECTS)
         self._stack.addWidget(self._home)
         self._home.open_project.connect(self.open_project)
         self._stack.setCurrentWidget(self._home)
+        for keys, slot in (("Ctrl+K", self.show_home), ("Alt+Left", self.show_home)):
+            QShortcut(QKeySequence(keys), self).activated.connect(slot)
+
+    def resizeEvent(self, event: QResizeEvent) -> None:  # noqa: N802 (Qt override)
+        self._sidebar.set_compact(event.size().width() < 1180)
+        super().resizeEvent(event)
+
+    def _navigate(self, project_id: str) -> None:
+        if project_id:
+            self.open_project(project_id)
+        else:
+            self.show_home()
+
+    def _leave(self) -> bool:
+        """Save and stop the current tool before showing another. False keeps it on screen."""
+        page = self._stack.currentWidget()
+        if page is self._home:
+            return True
+        flush = getattr(page, "_flush_save", None)
+        if callable(flush) and not flush():
+            return False
+        cancel = getattr(page, "cancel_work", None)
+        if callable(cancel) and not getattr(page, "_busy", False):
+            cancel()  # idle pages only: a running job carries on while you use another tool
+        return True
+
+    def _current_id(self) -> str:
+        page = self._stack.currentWidget()
+        return next((key for key, value in self._pages.items() if value is page), "")
 
     def open_project(self, project_id: str) -> None:
-        if project_id not in self._projects:
+        if project_id == self._current_id():
+            self._sidebar.set_current(project_id)
+            return
+        if project_id not in self._projects or not self._leave():
+            self._sidebar.set_current(self._current_id())
             return
         page = self._pages.get(project_id)
         if page is None:
@@ -66,12 +108,10 @@ class MainWindow(QMainWindow):
             self._pages[project_id] = page
             self._stack.addWidget(page)
         self._stack.setCurrentWidget(page)
+        self._sidebar.set_current(project_id)
         prepare = getattr(page, "prepare", None)
-        if callable(prepare):
+        if callable(prepare) and not getattr(page, "_busy", False):
             prepare()
-
-    def start_intro(self) -> None:
-        self._home.play_intro()
 
     def start_update_check(self) -> None:
         """Optional: one GitHub release lookup; the banner appears only if a newer verified build exists."""
@@ -81,14 +121,12 @@ class MainWindow(QMainWindow):
             self._home.updates.check()
 
     def show_home(self) -> None:
-        page = self._stack.currentWidget()
-        if page is not self._home:
-            cancel = getattr(page, "cancel_work", None)
-            if callable(cancel):
-                cancel()
-            self._stack.setCurrentWidget(self._home)
-            self._home.focus_first()
-            self._home.play_intro()
+        if not self._leave():
+            self._sidebar.set_current(self._current_id())
+            return
+        self._stack.setCurrentWidget(self._home)
+        self._sidebar.set_current("")
+        self._home.focus_first()
 
     def _create_page(self, project_id: str) -> QWidget | None:
         if project_id == "files-organizer":
@@ -121,6 +159,17 @@ class MainWindow(QMainWindow):
             return page
         if project_id == "jexter":
             page = JexterPage()
+            page.back_requested.connect(self.show_home)
+            return page
+        tools = {
+            "pdf-tools": PdfPage,
+            "duplicates": DuplicatesPage,
+            "renamer": RenamerPage,
+            "images": ImagesPage,
+            "passwords": PasswordsPage,
+        }
+        if project_id in tools:
+            page = tools[project_id]()
             page.back_requested.connect(self.show_home)
             return page
         return None

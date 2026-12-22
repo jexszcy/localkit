@@ -66,7 +66,10 @@ from ..core.jexter_voice import (
     transcribe,
 )
 from .file_browser import FileBrowser
-from .widgets import label, offline_pill, page_icon, top_bar
+from .widgets import (
+    label,
+    project_bar,
+)
 from .motion import AnimatedButton, AnimatedStack
 
 _USER_COLOR = "#171A33"
@@ -240,26 +243,11 @@ class JexterPage(QWidget):
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(0)
 
-        bar, bar_layout = top_bar()
-        bar_layout.setContentsMargins(24, 11, 24, 11)
-        bar_layout.setSpacing(12)
-        self._back_btn = AnimatedButton("←  All projects")
-        self._back_btn.setProperty("role", "ghost")
-        self._back_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._back_btn.setToolTip("Back to the project menu")
-        self._back_btn.clicked.connect(self.back_requested.emit)
-        bar_layout.addWidget(self._back_btn)
-        divider = QFrame()
-        divider.setObjectName("vDivider")
-        divider.setFixedSize(1, 22)
-        bar_layout.addWidget(divider)
-        bar_layout.addWidget(page_icon("bit.png"))
-        bar_layout.addWidget(label("Local AI Assistant BIT", "pageTitle"))
+        bar, self._back_btn = project_bar("Local AI Assistant BIT", self.back_requested.emit, icon="bit.png")
+        bar_layout = bar.layout()
         proto = QLabel("PROTOTYPE")
         proto.setObjectName("protoPill")
-        bar_layout.addWidget(proto)
-        bar_layout.addStretch(1)
-        bar_layout.addWidget(offline_pill())
+        bar_layout.addWidget(proto, 0, Qt.AlignmentFlag.AlignVCenter)
         outer.addWidget(bar)
 
         body = QVBoxLayout()
@@ -293,17 +281,13 @@ class JexterPage(QWidget):
         chat_layout = QVBoxLayout(chat_card)
         chat_layout.setContentsMargins(24, 22, 24, 22)
         chat_layout.setSpacing(0)
-        chat_layout.addWidget(label("BIT · LOCAL AI ASSISTANT · PROTOTYPE", "eyebrow"))
-        chat_layout.addSpacing(8)
         self._proto_note = QFrame()
         self._proto_note.setObjectName("protoNote")
         note_layout = QVBoxLayout(self._proto_note)
         note_layout.setContentsMargins(12, 9, 12, 9)
         note_layout.addWidget(
             label(
-                "Prototype: BIT is in an early stage, so some features are not available yet and it "
-                "can only do a few things (open apps and files, switch or close windows, screenshots, "
-                "lock PC, web search, and browser shortcuts). Things it doesn't understand are skipped.",
+                "Early prototype: BIT knows a limited set of commands and skips what it doesn't understand.",
                 None,
                 wrap=True,
             )
@@ -390,7 +374,7 @@ class JexterPage(QWidget):
         help_layout = QVBoxLayout(help_card)
         help_layout.setContentsMargins(22, 20, 22, 20)
         help_layout.setSpacing(0)
-        help_layout.addWidget(label("TRY SAYING", "eyebrow"))
+        help_layout.addWidget(label("Try saying", "sectionTitle"))
         help_layout.addSpacing(10)
 
         examples = (
@@ -489,8 +473,7 @@ class JexterPage(QWidget):
 
         header = QHBoxLayout()
         header.setContentsMargins(0, 0, 0, 0)
-        self._setup_back_btn = AnimatedButton("←  Back to commands")
-        self._setup_back_btn.setProperty("role", "ghost")
+        self._setup_back_btn = AnimatedButton("Back to commands")
         self._setup_back_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._setup_back_btn.clicked.connect(self._close_setup)
         header.addWidget(self._setup_back_btn)
@@ -498,6 +481,8 @@ class JexterPage(QWidget):
         layout.addLayout(header)
 
         self._setup_scroll = QScrollArea()
+
+        self._setup_scroll.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._setup_scroll.setObjectName("jexterSetupScroll")
         self._setup_scroll.setWidgetResizable(True)
         self._setup_scroll.setFrameShape(QFrame.Shape.NoFrame)
@@ -514,8 +499,6 @@ class JexterPage(QWidget):
         card_layout = QVBoxLayout(card)
         card_layout.setContentsMargins(24, 22, 24, 22)
         card_layout.setSpacing(0)
-        card_layout.addWidget(label("BIT SETUP", "eyebrow"))
-        card_layout.addSpacing(8)
         card_layout.addWidget(label("Optional local voice & brain", "emptyTitle"))
         card_layout.addSpacing(6)
         card_layout.addWidget(
@@ -529,7 +512,7 @@ class JexterPage(QWidget):
         )
         card_layout.addSpacing(18)
 
-        card_layout.addWidget(label("VOICE INPUT", "eyebrow"))
+        card_layout.addWidget(label("Voice input", "sectionTitle"))
         card_layout.addSpacing(4)
         card_layout.addWidget(
             label(
@@ -599,7 +582,7 @@ class JexterPage(QWidget):
         card_layout.addWidget(divider)
         card_layout.addSpacing(18)
 
-        card_layout.addWidget(label("LOCAL BRAIN", "eyebrow"))
+        card_layout.addWidget(label("Local brain", "sectionTitle"))
         card_layout.addSpacing(4)
         card_layout.addWidget(
             label(

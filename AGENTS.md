@@ -43,7 +43,7 @@ rtk pip list            rtk pnpm install        rtk npm run <script>
 
 ## Project rule: local-focused and standalone
 
-LocalKit (formerly Project Hub; the exe, data folder `%LOCALAPPDATA%\ProjectHub`, and package name `project_hub` keep the old name on purpose so saved data stays put) is a local-focused, standalone desktop project. Keep it that way as much as possible.
+ToolKits (formerly LocalKit and Project Hub; the exe name `LocalKit.exe` (also the updater asset), data folder `%LOCALAPPDATA%\ProjectHub`, and package name `project_hub` keep the old name on purpose so saved data stays put) is a local-focused, standalone desktop project. Keep it that way as much as possible.
 
 - Every project must run locally on this PC: no network calls, accounts, cloud, telemetry, downloads, external services, or outside tools.
 - Prefer Python's standard library first, then dependencies already bundled in the app (PySide6 QtCore/QtGui/QtWidgets, pypdf), then in-app Qt UI instead of OS dialogs or external programs.
@@ -52,7 +52,11 @@ LocalKit (formerly Project Hub; the exe, data folder `%LOCALAPPDATA%\ProjectHub`
 
 ## Look and motion
 
-Palette = cool neutrals (`#F4F6FC` page, `#171A33` text, `#E3E6F2` borders), yellow `#F5C518` primary, indigo `#4A44D6` accent; change colours in `ui/theme.py` only. All motion is in `ui/motion.py` (Qt Core/Gui/Widgets only): use `AnimatedButton` instead of `QPushButton` and `AnimatedStack` instead of `QStackedWidget` in new UI. For work that runs in the background call `button.begin()` when it starts and `button.finish(ok)` when it ends (or `set_feedback("auto")` for instant actions). Motion must stay off when `motion.enabled()` is false (offscreen tests, Windows animations off).
+Flat design, documented in `DESIGN.md` (context in `PRODUCT.md`): white surfaces, `#F4F5F9` sidebar, `#171A33` text, `#E6E8F0` hairlines, yellow `#F5C518` primary, indigo `#4A44D6` selection/focus; change colours in `ui/theme.py` only. Navigation is `ui/sidebar.py`; page headers come from `widgets.project_bar`. No shadows, nested cards, or small labels above headings. Set button weight with the `role` property (`primary`, `ghost`, `danger`, `dangerSolid`), never an inline stylesheet. All motion is in `ui/motion.py` (Qt Core/Gui/Widgets only): use `AnimatedButton` instead of `QPushButton` and `AnimatedStack` instead of `QStackedWidget` in new UI. For work that runs in the background call `button.begin()` when it starts and `button.finish(ok)` when it ends (or `set_feedback("auto")` for instant actions). Motion must stay off when `motion.enabled()` is false (offscreen tests, Windows animations off).
+
+## File conversion and Microsoft Word
+
+`core/office.py` drives the installed Word through a fixed PowerShell script (the one outside program the converter uses; owner asked for layout-true conversion). Rules to keep: paths travel in environment variables, never in the script; source opens read-only with macros disabled; only a `/automation` Word that this run started may ever be killed; without Word the choice must say "text only". Tests and `--self-check` set `LOCALKIT_NO_OFFICE=1` and never start Office. Excel is deliberately not automated (an unactivated Office blocks it with a wizard).
 
 ## Optional app update
 
@@ -82,6 +86,14 @@ Rules to keep:
 - Only ever add to `protected_trees`/`protected_exact`/`_SENSITIVE_*`/`_PROTECTED_NAME`/`_GENERIC_FOLDER_NAMES`, never loosen them. Leftover deletion happens only after a successful uninstall and only for exact-name folders in the app-data roots or the related install folder (`_related`).
 - Links/junctions are never followed. Tests that delete use temp folders and the `fake_pc()` environment; never point a test at real user folders.
 - Registry access is read-only (`winreg`); no registry edits.
+
+## PDF, image, rename, duplicate, and password tools
+
+`core/{pdf_tools,image_tools,renamer,duplicates,passwords}.py`, their `ui/*_page.py`, all built on `ui/tool_page.py`. Rules to keep:
+- PDF and image tools only write new files (`converter.unused_path`); never modify or overwrite a source.
+- Duplicate Finder deletes only through `ConfirmDialog` + `cleaner_files.hard_delete`, and only after `duplicates.safe_to_delete` re-reads the files (an identical copy must stay).
+- Renamer never auto-resolves a clash and keeps its undo journal in `rename-undo`, apart from the Organizer's.
+- Passwords are never stored or logged.
 
 ## Machine Optimizer
 

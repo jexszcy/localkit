@@ -6,6 +6,11 @@ presses the red button, reads the full list in a confirmation window, and ticks 
 
 from __future__ import annotations
 
+from PySide6.QtGui import (
+    QKeySequence,
+    QShortcut,
+)
+
 import os
 import string
 import threading
@@ -40,20 +45,20 @@ from ..core import cleaner_apps as apps_core
 from ..core import cleaner_files as files_core
 from ..core.filekinds import format_size
 from .browsing import open_with_default_app, plural
-from .widgets import busy_bar, content_card, label, project_bar, set_status, setup_table, table_frame
+from .widgets import (
+    busy_bar,
+    content_card,
+    label,
+    project_bar,
+    set_status,
+    setup_table,
+    table_frame,
+    when_on_screen,
+)
 from .motion import AnimatedButton
 
 _ITEM_ROLE = Qt.ItemDataRole.UserRole
 _KEY_ROLE = Qt.ItemDataRole.UserRole + 1
-_DANGER_STYLE = (
-    "QPushButton{background:#B3261E;color:white;border:1px solid #B3261E;border-radius:10px;"
-    "padding:8px 16px;font-weight:700;}"
-    "QPushButton:hover{background:#9C1F18;}"
-    "QPushButton:disabled{background:#E6C3BF;border-color:#E6C3BF;color:#FFFFFF;}"
-)
-_MAX_LISTED = 400
-
-
 class _SortItem(QTableWidgetItem):
     """A table cell that sorts by a real value (bytes, timestamp) instead of its text."""
 
@@ -94,14 +99,11 @@ class ConfirmDialog(QDialog):
         if warnings:
             warn = QLabel("\n".join(f"• {text}" for text in warnings))
             warn.setWordWrap(True)
-            warn.setStyleSheet("color:#B3261E;font-weight:600;")
+            warn.setStyleSheet("color:#B42318;font-weight:600;")
             layout.addWidget(warn)
         self.listing = QPlainTextEdit()
         self.listing.setReadOnly(True)
-        shown = lines[:_MAX_LISTED]
-        if len(lines) > _MAX_LISTED:
-            shown.append(f"…and {len(lines) - _MAX_LISTED} more")
-        self.listing.setPlainText("\n".join(shown))
+        self.listing.setPlainText("\n".join(lines))  # every item: never delete what wasn't shown
         self.listing.setAccessibleName("Items that will be deleted")
         layout.addWidget(self.listing, 1)
         self.acknowledge = QCheckBox("I understand this is permanent: nothing goes to the Recycle Bin and it can't be undone.")
@@ -114,7 +116,7 @@ class ConfirmDialog(QDialog):
         self.cancel_btn.clicked.connect(self.reject)
         buttons.addWidget(self.cancel_btn)
         self.action_btn = AnimatedButton(action_text)
-        self.action_btn.setStyleSheet(_DANGER_STYLE)
+        self.action_btn.setProperty("role", "dangerSolid")
         self.action_btn.setEnabled(False)
         self.action_btn.setAutoDefault(False)
         self.action_btn.clicked.connect(self.accept)
@@ -209,6 +211,7 @@ class CleanerPage(QWidget):
         self._signals.item.connect(self._on_item)
         self._build_ui()
         self._update_state()
+        QShortcut(QKeySequence("Ctrl+F"), self, lambda: self._apps_search.setFocus())
 
     # ------------------------------------------------------------------ UI
 
@@ -223,7 +226,7 @@ class CleanerPage(QWidget):
         body.setContentsMargins(26, 18, 26, 20)
         body.setSpacing(14)
         outer.addLayout(body, 1)
-        card, inner = content_card()
+        card, inner = content_card(flat=True)
         body.addWidget(card, 1)
         inner.addWidget(
             label(
@@ -272,6 +275,7 @@ class CleanerPage(QWidget):
         row.addWidget(self._apps_refresh)
         self._apps_search = QLineEdit()
         self._apps_search.setPlaceholderText("Filter apps by name or publisher")
+        self._apps_search.setAccessibleName("Filter apps")
         self._apps_search.setClearButtonEnabled(True)
         self._apps_search.textChanged.connect(self._filter_apps)
         row.addWidget(self._apps_search, 1)
@@ -302,7 +306,7 @@ class CleanerPage(QWidget):
         self._apps_summary = label("", "hint")
         foot.addWidget(self._apps_summary, 1)
         self._uninstall_btn = AnimatedButton("Uninstall selected…")
-        self._uninstall_btn.setStyleSheet(_DANGER_STYLE)
+        self._uninstall_btn.setProperty("role", "danger")
         self._uninstall_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._uninstall_btn.clicked.connect(self._uninstall_clicked)
         foot.addWidget(self._uninstall_btn)
@@ -328,7 +332,7 @@ class CleanerPage(QWidget):
         self._mode.addItem("Biggest files inside, all levels", "largest")
         self._mode.activated.connect(lambda _index: self._scan_files())
         row.addWidget(self._mode)
-        self._up_btn = self._bar_button("↑ Up", self._go_up, "Go to the parent folder")
+        self._up_btn = self._bar_button("Up", self._go_up, "Go to the parent folder")
         row.addWidget(self._up_btn)
         self._rescan_btn = self._bar_button("Rescan", self._scan_files)
         row.addWidget(self._rescan_btn)
@@ -379,6 +383,8 @@ class CleanerPage(QWidget):
         self._tray.itemSelectionChanged.connect(self._update_tray_buttons)
         self._tray.itemDoubleClicked.connect(self._open_tray_item)
         layout.addWidget(table_frame(self._tray))
+        for widget in (self._tray_title, self._tray_remove, self._tray_clear, self._tray.parentWidget()):
+            widget.hide()
 
         foot = QHBoxLayout()
         foot.setContentsMargins(0, 4, 0, 0)
@@ -386,7 +392,7 @@ class CleanerPage(QWidget):
         self._files_summary = label("", "hint")
         foot.addWidget(self._files_summary, 1)
         self._delete_btn = AnimatedButton("Delete selected…")
-        self._delete_btn.setStyleSheet(_DANGER_STYLE)
+        self._delete_btn.setProperty("role", "danger")
         self._delete_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._delete_btn.clicked.connect(self._delete_clicked)
         foot.addWidget(self._delete_btn)
@@ -522,6 +528,8 @@ class CleanerPage(QWidget):
             if picked else "Selected for deletion: nothing yet. Tick items in any folder and they stay here."
         )
         keep = {self._tray.item(r).data(_ITEM_ROLE) for r in range(self._tray.count()) if self._tray.item(r).isSelected()}
+        for widget in (self._tray_title, self._tray_remove, self._tray_clear, self._tray.parentWidget()):
+            widget.setVisible(bool(picked))
         self._tray.blockSignals(True)
         self._tray.clear()
         for item in sorted(picked, key=lambda i: i.size, reverse=True):
@@ -842,6 +850,11 @@ class CleanerPage(QWidget):
         self._update_state()
 
     def _on_done(self, generation: int, kind: str, result: object) -> None:
+        if generation != self._generation:
+            return
+        when_on_screen(self, lambda: self._show_result(generation, kind, result))
+
+    def _show_result(self, generation: int, kind: str, result: object) -> None:
         if generation != self._generation:
             return
         self._busy = False

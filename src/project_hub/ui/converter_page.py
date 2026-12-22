@@ -22,7 +22,13 @@ from ..core.filekinds import broad_file_type, file_extension, format_size
 from .browsing import open_with_default_app
 from .file_browser import FileBrowser
 from .file_icons import file_icon
-from .widgets import PathField, label, offline_pill, page_icon, top_bar
+from .dropping import accept_drop
+from .widgets import (
+    label,
+    PathField,
+    project_bar,
+    set_status,
+)
 from .motion import AnimatedButton, AnimatedStack
 
 
@@ -77,6 +83,7 @@ class ConverterPage(QWidget):
 
         self._build_ui()
         self._show_start()
+        accept_drop(self, lambda path: self._file_chosen(path) if path.is_file() else None)
 
     # ------------------------------------------------------------------ UI setup
 
@@ -85,23 +92,7 @@ class ConverterPage(QWidget):
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(0)
 
-        bar, bar_layout = top_bar()
-        bar_layout.setContentsMargins(24, 11, 24, 11)
-        bar_layout.setSpacing(12)
-        self._back_btn = AnimatedButton("←  All projects")
-        self._back_btn.setProperty("role", "ghost")
-        self._back_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self._back_btn.setToolTip("Back to the project menu")
-        self._back_btn.clicked.connect(self.back_requested.emit)
-        bar_layout.addWidget(self._back_btn)
-        divider = QFrame()
-        divider.setObjectName("vDivider")
-        divider.setFixedSize(1, 22)
-        bar_layout.addWidget(divider)
-        bar_layout.addWidget(page_icon("file-converter.png"))
-        bar_layout.addWidget(label("File Converter", "pageTitle"))
-        bar_layout.addStretch(1)
-        bar_layout.addWidget(offline_pill())
+        bar, self._back_btn = project_bar("File Converter", self.back_requested.emit, icon="file-converter.png")
         outer.addWidget(bar)
 
         body = QVBoxLayout()
@@ -139,7 +130,6 @@ class ConverterPage(QWidget):
         card_layout = QVBoxLayout(card)
         card_layout.setContentsMargins(34, 30, 34, 32)
         card_layout.setSpacing(0)
-        card_layout.addWidget(label("CONVERT A FILE", "eyebrow"))
         card_layout.addSpacing(8)
         card_layout.addWidget(label("Pick a file, choose a format", "emptyTitle"))
         card_layout.addSpacing(10)
@@ -159,7 +149,7 @@ class ConverterPage(QWidget):
         self._start_browse_btn.clicked.connect(self._browse_files)
         card_layout.addWidget(self._start_browse_btn, 0, Qt.AlignmentFlag.AlignLeft)
         card_layout.addSpacing(22)
-        card_layout.addWidget(label("WHAT YOU CAN CONVERT", "sectionLabel"))
+        card_layout.addWidget(label("What you can convert", "sectionLabel"))
         card_layout.addSpacing(8)
         card_layout.addWidget(
             label(
@@ -194,7 +184,7 @@ class ConverterPage(QWidget):
         source_layout = QVBoxLayout(source_card)
         source_layout.setContentsMargins(22, 20, 22, 20)
         source_layout.setSpacing(0)
-        source_layout.addWidget(label("SOURCE FILE", "eyebrow"))
+        source_layout.addWidget(label("Source file", "sectionTitle"))
         source_layout.addSpacing(14)
         source_row = QHBoxLayout()
         source_row.setContentsMargins(0, 0, 0, 0)
@@ -229,7 +219,7 @@ class ConverterPage(QWidget):
         convert_layout = QVBoxLayout(convert_card)
         convert_layout.setContentsMargins(22, 20, 22, 20)
         convert_layout.setSpacing(0)
-        convert_layout.addWidget(label("CONVERT TO", "eyebrow"))
+        convert_layout.addWidget(label("Convert to", "sectionTitle"))
         convert_layout.addSpacing(10)
         self._target_combo = QComboBox()
         self._target_combo.setAccessibleName("Conversion format")
@@ -251,6 +241,8 @@ class ConverterPage(QWidget):
                 wrap=True,
             )
         )
+        self._fidelity = label("", "hint", wrap=True)
+        convert_layout.addWidget(self._fidelity)
         convert_layout.addSpacing(14)
         self._status = label("", "hint", wrap=True)
         self._status.hide()
@@ -271,9 +263,8 @@ class ConverterPage(QWidget):
     # -------------------------------------------------------------------- public
 
     def prepare(self) -> None:
-        self._generation += 1
-        self._busy = False
-        self._show_start()
+        if self._source is None:  # keep the chosen file when coming back
+            self._show_start()
 
     def cancel_work(self) -> None:
         self._generation += 1
@@ -379,6 +370,7 @@ class ConverterPage(QWidget):
         self._target_combo.setEnabled(True)
         self._target_combo.setCurrentIndex(0)
         self._conversion = conversions[0]
+        self._show_fidelity()
         self._convert_btn.setEnabled(True)
         self._show_workspace()
 
@@ -389,8 +381,14 @@ class ConverterPage(QWidget):
         self._output = None
         self._output_field.hide()
         self._status.hide()
+        self._show_fidelity()
         if not self._busy:
             self._convert_btn.setEnabled(isinstance(self._conversion, Conversion))
+
+    def _show_fidelity(self) -> None:
+        note = self._conversion.fidelity if isinstance(self._conversion, Conversion) else ""
+        self._fidelity.setText(note)
+        self._fidelity.setVisible(bool(note))
 
     def _start_conversion(self) -> None:
         if self._busy or self._source is None or not isinstance(self._conversion, Conversion):
@@ -440,5 +438,4 @@ class ConverterPage(QWidget):
         self._status.setProperty("role", role)
         self._status.setText(text)
         self._status.show()
-        self._status.style().unpolish(self._status)
-        self._status.style().polish(self._status)
+        set_status(self._status, text, role)

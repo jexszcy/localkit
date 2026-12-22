@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import csv
+import os
 import tempfile
 import traceback
 import zipfile
 from pathlib import Path
 
 from .core import cleaner_apps, cleaner_files, cleaner_safety
+from .core import duplicates, image_tools, passwords, pdf_tools, renamer
 from .core.archives import (
     add_to_archive,
     create_archive,
@@ -70,6 +72,7 @@ def _write_pdf(path: Path, text: str) -> None:
 
 
 def run_self_check() -> tuple[bool, str]:
+    os.environ["LOCALKIT_NO_OFFICE"] = "1"  # check the app's own code, without starting Office
     try:
         with tempfile.TemporaryDirectory(prefix="projecthub-selfcheck-") as temp:
             base = Path(temp)
@@ -203,8 +206,6 @@ def run_self_check() -> tuple[bool, str]:
             assert not any(entry.name == "archive-src/top.txt" for entry in list_archive(bundle))
 
             # Cleaner: protection rules, size order, permanent delete (temp files only)
-            import os
-
             assert cleaner_safety.refusal(os.environ.get("SystemRoot", "C:\\Windows")) is not None
             assert cleaner_safety.refusal(Path.home() / ".ssh" / "id_rsa") is not None
             doomed = base / "cleaner-doomed"
@@ -230,6 +231,24 @@ def run_self_check() -> tuple[bool, str]:
             junk.mkdir()
             assert optimizer.clean_folder(junk, 1) == (0, 0)  # outside the allowed cache roots: refused
             assert {t.id for t in optimizer.TASKS if t.admin} >= {"sfc", "dism_restore", "prefetch"}
+
+            # PDF Tools, Image Tools, Duplicate Finder, Bulk Renamer, Password Generator
+            merged = pdf_tools.merge([pdf_path, pdf_again])
+            assert pdf_tools.page_count(merged) == 2
+            assert pdf_tools.page_count(pdf_tools.extract(merged, "2")) == 1
+            clean = image_tools.process(png_path, longest_side=16, target="webp")
+            assert QImage(str(clean)).width() == 16
+            twins = base / "twins"
+            twins.mkdir()
+            for name in ("one.txt", "two.txt"):
+                (twins / name).write_text("same", encoding="utf-8")
+            found = duplicates.find_duplicates(twins)
+            assert len(found.groups) == 1, found
+            assert duplicates.safe_to_delete(found.groups, set(found.groups[0].paths))[0] == []
+            renames = renamer.plan(renamer.list_files(twins), renamer.Rules(pattern="file {n}"))
+            assert renamer.apply(twins, renames, journal=base / "rename-undo") == (2, [])
+            assert renamer.undo(base / "rename-undo").restored == 2 and (twins / "one.txt").is_file()
+            assert len(passwords.password(20, ("lower", "digits"))) == 20
 
             # Hardware Monitor: live readings stay in range and report real totals
             from .core import hardware
@@ -301,7 +320,8 @@ def run_self_check() -> tuple[bool, str]:
             True,
             "self-check passed: scan, content grouping, plan, apply, undo, notes SQLite CRUD, "
             "converter CSV/Excel, Word/PDF/text, PNG/JPG/WebP, archive ZIP create/browse/extract/edit, "
-            "hardware monitor readings, search matching, BIT command parsing, voice normalization, brain fallback guard, confirmations, "
+            "PDF merge/extract, image clean copy, duplicates, bulk rename + undo, passwords, "
+            "hardware monitor readings, search matching,BIT command parsing, voice normalization, brain fallback guard, confirmations, "
             "and control commands (apps, browser shortcuts, shell typing, destructive block)",
         )
     except Exception:

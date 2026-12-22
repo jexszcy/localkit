@@ -160,7 +160,7 @@ class FolderBrowserTests(unittest.TestCase):
         browser.open_folder(drive_root)
         self.app.processEvents()
         self.assertFalse(browser._choose_btn.isEnabled())
-        self.assertIn("Drives can't be organized directly", browser._choose_btn.toolTip())
+        self.assertIn("A whole drive can't be chosen", browser._choose_btn.toolTip())
         self.assertTrue(browser._up_btn.isEnabled())
         browser._up_btn.click()
         self.app.processEvents()

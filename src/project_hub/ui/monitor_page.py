@@ -99,7 +99,7 @@ class Gauge(QWidget):
         )
         font.setPixelSize(12)
         painter.setFont(font)
-        painter.setPen(QColor("#6C7192"))
+        painter.setPen(QColor("#5C6184"))
         painter.drawText(
             QRectF(0, rect.bottom() + 2, self.width(), 22),
             Qt.AlignmentFlag.AlignCenter,
@@ -146,7 +146,7 @@ class HistoryChart(QWidget):
             painter.setPen(QPen(QColor("#CBD0E6" if percent == 0 else "#E3E6F2"), 1))
             painter.drawLine(QPointF(left, y), QPointF(right, y))
             if percent in (0, 50, 100):
-                painter.setPen(QColor("#9A9FBE"))
+                painter.setPen(QColor("#5C6184"))
                 painter.drawText(
                     QRectF(2, y - 7, left - 8, 14),
                     Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
@@ -229,6 +229,8 @@ class MonitorPage(QWidget):
         outer.addWidget(bar)
 
         scroll = QScrollArea()
+
+        scroll.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         scroll.setObjectName("monitorScroll")
         scroll.setWidgetResizable(True)
         scroll.setFrameShape(QFrame.Shape.NoFrame)
@@ -240,20 +242,12 @@ class MonitorPage(QWidget):
         scroll.setWidget(content)
         outer.addWidget(scroll, 1)
 
-        body.addWidget(
-            label(
-                "Live readings from this PC, refreshed every second. Everything is measured locally; "
-                "nothing is sent anywhere.",
-                "hint",
-                wrap=True,
-            )
-        )
 
         # Summary row: CPU gauge, memory gauge, and this PC's details.
         row = QHBoxLayout()
         row.setSpacing(14)
         cpu_card, cpu_inner = content_card()
-        self._cpu_gauge = Gauge("CPU load", "#E8B400")
+        self._cpu_gauge = Gauge("CPU load", "#A87B00")
         cpu_inner.addWidget(self._cpu_gauge)
         row.addWidget(cpu_card, 1)
         ram_card, ram_inner = content_card()
@@ -299,7 +293,7 @@ class MonitorPage(QWidget):
         head.addWidget(label("Activity", "panelTitle"))
         head.addWidget(label("last 60 seconds", "hint"))
         head.addStretch(1)
-        for text, color in (("● CPU", "#B88A00"), ("● Memory", "#4A6ED8")):
+        for text, color in (("● CPU", "#8A6700"), ("● Memory", "#4A6ED8")):
             key = QLabel(text)
             key.setStyleSheet(f"color: {color}; font-size: 12px; font-weight: 600;")
             head.addWidget(key)
@@ -325,6 +319,7 @@ class MonitorPage(QWidget):
         proc_inner.addWidget(label("Top processes by memory", "panelTitle"))
         proc_inner.addWidget(label("Programs grouped by name", "hint"))
         self.table = QTableWidget(0, 2)
+        self.table.setAccessibleName("Top processes by memory")
         setup_table(
             self.table,
             ["Program", "Memory"],

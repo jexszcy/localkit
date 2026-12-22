@@ -133,8 +133,9 @@ class AnimatedStack(QStackedWidget):
 
     DISTANCE = 44
 
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(self, parent: QWidget | None = None, *, vertical: bool = False) -> None:
         super().__init__(parent)
+        self._vertical = vertical  # for pages with no left-to-right order
         self._overlay: QLabel | None = None
         self._target: QWidget | None = None
         self._anim: QVariantAnimation | None = None
@@ -174,11 +175,11 @@ class AnimatedStack(QStackedWidget):
         overlay.setPixmap(snapshot)
         overlay.setGeometry(self.rect())
         overlay.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-        leaving = _Slide(-sign * self.DISTANCE, 0, out=True)
+        leaving = _Slide(0 if self._vertical else -sign * self.DISTANCE, 0, out=True)
         overlay.setGraphicsEffect(leaving)
         overlay.show()
         overlay.raise_()
-        arriving = _Slide(sign * self.DISTANCE, 0)
+        arriving = _Slide(0, 14) if self._vertical else _Slide(sign * self.DISTANCE, 0)
         target.setGraphicsEffect(arriving)
         self._overlay, self._target = overlay, target
 

@@ -36,7 +36,7 @@ class FileIconTests(unittest.TestCase):
         self.assertEqual(kind_color(Path("a.zip")).name(), KIND_COLORS["Archives & Backups"].lower())
         self.assertEqual(kind_color(Path("a.unknownext")).name(), UNKNOWN_COLOR.lower())
         self.assertEqual(kind_color(Path("README")).name(), UNKNOWN_COLOR.lower())
-        self.assertEqual(UNKNOWN_COLOR, "#8A9691")
+        self.assertEqual(UNKNOWN_COLOR, "#55605C")
         self.assertEqual(len(set(KIND_COLORS.values())), len(KIND_COLORS))
 
     def test_known_files_render_kind_color_and_unknown_files_render_gray(self) -> None:

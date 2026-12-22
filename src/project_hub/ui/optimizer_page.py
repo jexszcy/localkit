@@ -64,7 +64,7 @@ class OptimizerPage(QWidget):
         body.setContentsMargins(26, 18, 26, 20)
         body.setSpacing(14)
         outer.addLayout(body, 1)
-        card, inner = content_card()
+        card, inner = content_card(flat=True)
         body.addWidget(card, 1)
 
         intro = label(
@@ -77,8 +77,9 @@ class OptimizerPage(QWidget):
         inner.addWidget(intro)
 
         self.table = QTableWidget(0, 4)
+        self.table.setAccessibleName("Optimization tasks")
         fit, stretch = QHeaderView.ResizeMode.ResizeToContents, QHeaderView.ResizeMode.Stretch
-        setup_table(self.table, ["Task", "What it does", "Could free", "Status"], [fit, stretch, fit, stretch])
+        setup_table(self.table, ["Task", "What it does", "Could free", "Status"], [fit, stretch, fit, fit])
         self.table.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
         self.table.setWordWrap(True)
         for row, task in enumerate(core.TASKS):
@@ -93,10 +94,14 @@ class OptimizerPage(QWidget):
             note = "Ready" + (" · slow" if task.slow else "") + (" · needs admin" if task.admin else "")
             self.table.setItem(row, _STATUS_COL, self._cell(note))
             self._rows[task.id] = row
-        self.table.resizeRowsToContents()
+        self.table.verticalHeader().setDefaultSectionSize(56)  # room for up to three lines
+        for row in range(self.table.rowCount()):
+            self.table.setRowHeight(row, 56)
         inner.addWidget(table_frame(self.table), 1)
 
         self.progress = QProgressBar()
+
+        self.progress.setAccessibleName("Optimization progress")
         self.progress.setTextVisible(False)
         self.progress.hide()
         inner.addWidget(self.progress)

@@ -133,7 +133,7 @@ class BannerTests(unittest.TestCase):
         self.assertTrue(banner.isHidden())
         banner.show_update(updater.UpdateInfo("9.0.0", updater.ASSET_PREFIX + "x", 3, SHA))
         self.assertFalse(banner.isHidden())
-        self.assertIn("9.0.0", banner._text.text())
+        self.assertIn("9.0.0", banner._title.text())
         banner.later_button.click()
         self.assertTrue(banner.isHidden())
 
@@ -148,6 +148,18 @@ class BannerTests(unittest.TestCase):
             banner._on_downloaded("whatever.exe")
         self.assertIn("Couldn't replace", banner._text.text())
         self.assertTrue(banner.later_button.isEnabled())
+
+    def test_prompt_lists_release_highlights_as_plain_text(self) -> None:
+        from PySide6.QtCore import Qt
+
+        from project_hub.ui.update_banner import UpdateBanner, highlights
+
+        notes = "ToolKits 9\n\n- one\n- <b>two</b>\n- three\n- four\n"
+        self.assertEqual(highlights(notes).count("\n"), 2)
+        banner = UpdateBanner()
+        banner.show_update(updater.UpdateInfo("9.0.0", updater.ASSET_PREFIX + "x", 3, SHA, notes))
+        self.assertIn("<b>two</b>", banner._notes.text())
+        self.assertEqual(banner._notes.textFormat(), Qt.TextFormat.PlainText)
 
 
 if __name__ == "__main__":
